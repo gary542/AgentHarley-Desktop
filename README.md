@@ -38,7 +38,7 @@ flowchart LR
     G <-->|"Authenticated JSON-RPC (/ws/bridge)"| C["Chrome MV3 Extension Bridge<br/>(Scoped Tabs & A11y Tree)"]
 ```
 
-For an in-depth process-by-process breakdown with Mermaid flowcharts for each subsystem, see **[docs/BUILD_BRIEF.md](./docs/BUILD_BRIEF.md)**.
+For an in-depth process-by-process breakdown with Mermaid flowcharts for each subsystem, see **[docs/BUILD_BRIEF.md](./docs/BUILD_BRIEF.md)**. For the complete **5-Layer Agent Firewall** architecture, engineering process, bespoke blueprints, and red-team benchmarks, read the **[AgentHarley Firewall Whitepaper](./Firewall%20whitepaper.md)**.
 
 ---
 

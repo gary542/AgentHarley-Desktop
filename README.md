@@ -27,6 +27,33 @@ Core runtime packages (`@harley/shared`, `@harley/firewall`, `@harley/models`, `
 
 ---
 
+## Live Demo Videos & Screenshots
+
+- **Desktop Studio Runthrough (30fps MP4):** [`docs/videos/agentharley-desktop-runthrough.mp4`](./docs/videos/agentharley-desktop-runthrough.mp4) *(Built-In Browser, A11y Tree Inspector, Live Firewall `BLOCK`s, Model Hub, Chrome Bridge Tool Test & Android QR Push)*
+- **Android Companion Runthrough (30fps MP4):** [`docs/videos/agentharley-android-runthrough.mp4`](./docs/videos/agentharley-android-runthrough.mp4) *(6-Digit HMAC Pairing, Live Voice Note -> Push Stream, Banking Portal Auto-Pause & Remote HITL Deny)*
+
+<table>
+  <tr>
+    <td><img src="./docs/snapshots/01-desktop-command-browser.png" alt="Desktop Command Console and Built-In Browser" /><br/><sub><b>Command Center &amp; Built-In Multi-Tab Browser</b></sub></td>
+    <td><img src="./docs/snapshots/02-desktop-firewall-shield.png" alt="5-Layer Agent Firewall Shield" /><br/><sub><b>Agent Firewall Shield (Live Prompt Injection BLOCK)</b></sub></td>
+  </tr>
+  <tr>
+    <td><img src="./docs/snapshots/03-desktop-model-hub.png" alt="Frontier, Subscription and Free Model Hub" /><br/><sub><b>Model Hub (Frontier APIs · Subscriptions · Free &amp; Local)</b></sub></td>
+    <td><img src="./docs/snapshots/04-desktop-bridge-skills.png" alt="Chrome Extension Bridge and SHA-256 Skills" /><br/><sub><b>Chrome Extension Bridge &amp; 5/5 SHA-256 Verified Skills</b></sub></td>
+  </tr>
+  <tr>
+    <td><img src="./docs/snapshots/05-desktop-android-pairing.png" alt="Android Companion QR Pairing" /><br/><sub><b>Android Voice &amp; Push Pairing (HMAC-SHA256 QR)</b></sub></td>
+    <td><img src="./docs/snapshots/07-chrome-extension-popup.png" alt="Chrome MV3 Extension Popup" /><br/><sub><b>Chrome MV3 Extension Bridge Popup (Per-Tab Opt-In)</b></sub></td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="./docs/snapshots/06-mobile-companion-pwa.png" alt="Harley Mobile Companion PWA" width="280" /><br/>
+  <sub><b>Mobile Voice &amp; Push Companion PWA (<code>/mobile</code>)</b></sub>
+</p>
+
+---
+
 ## System Architecture
 
 ```mermaid

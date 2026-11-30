@@ -12,6 +12,6 @@
     "check": "node --check main.js && node --check preload.js && node --check launch-web.mjs && node --check renderer/components.js && node --check renderer/browser-engine.js && node --check renderer/app.js"
   },
   "devDependencies": {
-    "electron": "^35.0.0"
+    "electron": "^45.5.0"
   }
 }

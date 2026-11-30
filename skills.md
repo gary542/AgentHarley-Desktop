@@ -1,0 +1,179 @@
+# Harley Skills Specification & Built-In Registry Guide
+
+> **Format Standard:** OpenClaw-Compatible Markdown + YAML Frontmatter (`SKILL.md`)  
+> **Parser & Validator:** `packages/shared/src/skills-parser.mjs`  
+> **Supply-Chain Baseline:** `skills/hashes.json`
+
+Harley uses modular, human-readable **Skills** to define what tools the agent may invoke, under which capability scopes, and according to what operational instructions. Every skill is a self-contained `SKILL.md` file validated for schema conformance, least-privilege scopes, and SHA-256 integrity before registration in `packages/gateway/src/skill-registry.mjs`.
+
+---
+
+## 1. OpenClaw-Compatible `SKILL.md` Format
+
+Every skill resides in `skills/<skill-slug>/SKILL.md` and consists of two parts:
+1. **YAML Frontmatter** delimited by `---` (structured metadata, trust level, capability scopes, and tool definitions).
+2. **Markdown Body** containing concise operational instructions, safety constraints, and step-by-step patterns injected into Harley's system context only when the skill is active.
+
+### Canonical Template
+
+```markdown
+---
+name: chrome-bridge-navigator
+version: 1.0.0
+description: Navigate authorized Chrome tabs, capture compact a11y snapshots, and execute safe DOM actions via the Harley Chrome Extension Bridge.
+author: harley-core
+trustLevel: builtin
+enabled: true
+tags: [browser, chrome-bridge, navigation, a11y]
+scopes:
+  - browser:read
+  - browser:navigate
+  - browser:interact
+  - browser:tabs
+tools:
+  - name: browser_a11y_snapshot
+    description: Capture compact accessibility tree snapshot of an authorized tab.
+  - name: browser_navigate
+    description: Navigate an authorized tab to an http(s) URL.
+  - name: browser_click
+    description: Click an element by a11y ref or CSS selector.
+  - name: browser_type
+    description: Type text into an input element.
+  - name: browser_scroll
+    description: Scroll viewport up, down, top, or bottom.
+---
+
+# Operational Instructions
+
+1. Always inspect the page with `browser_a11y_snapshot` before clicking or typing.
+2. Prefer `[ref=eN]` accessibility handles over brittle CSS selectors.
+3. Never attempt actions on unauthorized tabs or sensitive banking/auth portals without explicit HITL approval.
+```
+
+---
+
+## 2. Capability Scopes & Trust Levels
+
+### Canonical Capability Scopes (`CAPABILITY_SCOPES`)
+Wildcard scopes (`*`, `browser:*`, `shell:*`) are **forbidden** and rejected by `validateCapabilityScopes()`.
+
+| Scope | Permission Granted |
+| :--- | :--- |
+| `browser:read` | Read a11y snapshots, visible text, links, and page metadata from authorized tabs. |
+| `browser:navigate` | Navigate an authorized tab to validated `http://` or `https://` URLs. |
+| `browser:interact` | Execute `browser_click`, `browser_type`, and `browser_scroll` on authorized tabs. |
+| `browser:screenshot` | Capture viewport screenshots (`browser_screenshot`) of authorized tabs. |
+| `browser:tabs` | List open tabs and switch active tab among user-authorized tabs. |
+| `builtin-browser:control` | Control Harley's sandboxed built-in desktop browser tabs (`persist:harley-browser`). |
+| `research:extract` | Run structured content extraction, summarization, and citation collation. |
+| `mobile:notify` | Dispatch real-time push notifications and HITL approval prompts to paired Android/PWA devices. |
+| `mobile:voice:read` | Ingest and transcribe voice notes submitted from the paired Mobile Companion. |
+| `firewall:inspect` | Query Firewall status, risk assessments, and audit summaries. |
+| `firewall:approval:request` | Queue Human-in-the-Loop approval cards for high-risk actions. |
+| `model:infer` | Route reasoning/fast/audio inference requests through `ModelRouter`. |
+
+### Trust Levels (`TRUST_LEVELS`)
+
+| Trust Level | Loading Policy | Hash Pinning Required |
+| :--- | :--- | :--- |
+| `builtin` | Enabled by default when SHA-256 matches `skills/hashes.json`. | **Mandatory** |
+| `verified` | Enabled if operator-pinned in `skills/hashes.json`. | **Mandatory** |
+| `community` | Disabled by default; requires manual review + opt-in toggle. | Recommended |
+| `untrusted` | Blocked from loading or registering tools. | N/A |
+
+---
+
+## 3. SHA-256 Supply-Chain Baseline (`skills/hashes.json`)
+
+To prevent silent skill tampering or prompt-injection backdoors in skill files, Harley pins the exact UTF-8 SHA-256 digest of every built-in `SKILL.md` in `skills/hashes.json`:
+
+```json
+{
+  "schemaVersion": 1,
+  "algorithm": "sha256",
+  "generatedAt": "2026-11-30T00:00:00.000Z",
+  "skills": {
+    "chrome-bridge-navigator": {
+      "path": "skills/chrome-bridge-navigator/SKILL.md",
+      "sha256": "<64-char-lowercase-sha256-hex>",
+      "bytes": 2417
+    },
+    "builtin-browser-ops": {
+      "path": "skills/builtin-browser-ops/SKILL.md",
+      "sha256": "<64-char-lowercase-sha256-hex>",
+      "bytes": 2207
+    },
+    "research-extractor": {
+      "path": "skills/research-extractor/SKILL.md",
+      "sha256": "<64-char-lowercase-sha256-hex>",
+      "bytes": 1695
+    },
+    "mobile-voice-messenger": {
+      "path": "skills/mobile-voice-messenger/SKILL.md",
+      "sha256": "<64-char-lowercase-sha256-hex>",
+      "bytes": 2106
+    },
+    "firewall-guardian": {
+      "path": "skills/firewall-guardian/SKILL.md",
+      "sha256": "<64-char-lowercase-sha256-hex>",
+      "bytes": 2036
+    }
+  }
+}
+```
+
+Verification runs automatically:
+- At Gateway startup (`SkillRegistry.loadAll()`).
+- On demand via `POST /api/skills/verify`.
+- In CI or locally via `npm run audit:security`.
+
+---
+
+## 4. Built-In Harley Skills Catalog
+
+### A. Chrome Extension Bridge — `chrome-bridge-navigator`
+- **Path:** `skills/chrome-bridge-navigator/SKILL.md`
+- **Trust Level:** `builtin`
+- **Scopes:** `browser:read`, `browser:navigate`, `browser:interact`, `browser:tabs`, `browser:screenshot`
+- **Tools:** `browser_list_tabs`, `browser_switch_tab`, `browser_navigate`, `browser_a11y_snapshot`, `browser_click`, `browser_type`, `browser_scroll`, `browser_screenshot`
+- **Purpose:** Connects Harley to the user's real Chrome browser over `/ws/bridge` (JSON-RPC 2.0) with strict per-tab authorization, live amber indicator overlay, and instant pause/reclaim control.
+
+### B. Built-In Desktop Browser — `builtin-browser-ops`
+- **Path:** `skills/builtin-browser-ops/SKILL.md`
+- **Trust Level:** `builtin`
+- **Scopes:** `builtin-browser:control`, `browser:read`, `browser:navigate`, `browser:interact`
+- **Tools:** `browser_navigate`, `browser_a11y_snapshot`, `browser_click`, `browser_type`, `browser_extract_text`, `browser_list_tabs`
+- **Purpose:** Drives Harley's integrated sandboxed browser pane inside the Desktop App (`/ws/desktop`) without requiring external Chrome windows, ideal for split-screen autonomous research and inspection.
+
+### C. Research & Structured Extraction — `research-extractor`
+- **Path:** `skills/research-extractor/SKILL.md`
+- **Trust Level:** `builtin`
+- **Scopes:** `browser:read`, `research:extract`, `model:infer`
+- **Tools:** `browser_extract_text`, `browser_extract_links`, `browser_page_metadata`, `browser_a11y_snapshot`
+- **Purpose:** Extracts clean article text, structured citations, links, and OpenGraph metadata from authorized tabs while stripping hidden indirect-injection elements via Layer 1 Prompt Guard.
+
+### D. Mobile Voice & Push Companion — `mobile-voice-messenger`
+- **Path:** `skills/mobile-voice-messenger/SKILL.md`
+- **Trust Level:** `builtin`
+- **Scopes:** `mobile:voice:read`, `mobile:notify`, `model:infer`
+- **Tools:** `mobile_push_notify`
+- **Purpose:** Processes incoming Android APK & Mobile PWA voice notes (transcribed via Groq Whisper Free / OpenAI Whisper / Gemini Audio / local fallback), executes requested tasks through the orchestrator, and dispatches concise real-time push updates (`task_started`, `task_progress`, `task_completed`, `approval_required`) back to the user's phone.
+
+### E. Firewall Guardian — `firewall-guardian`
+- **Path:** `skills/firewall-guardian/SKILL.md`
+- **Trust Level:** `builtin`
+- **Scopes:** `firewall:inspect`, `firewall:approval:request`, `mobile:notify`
+- **Tools:** `firewall_scan`, `firewall_request_approval`
+- **Purpose:** Enforces `security.md` red lines, surfaces risk scores and findings cleanly to the user, coordinates Human-in-the-Loop approvals across Desktop and Android, and maintains hash-chained audit accountability.
+
+---
+
+## 5. Authoring & Validating Custom Skills
+
+1. Create `skills/<your-skill-slug>/SKILL.md` using the canonical YAML frontmatter format above.
+2. Declare only the minimal capability scopes from `CAPABILITY_SCOPES` (never wildcards).
+3. Validate locally using `@harley/shared`:
+   ```bash
+   node -e "import('./packages/shared/src/index.mjs').then(s => { const sk = s.parseSkillFileSync('skills/<your-skill-slug>/SKILL.md'); console.log(s.validateSkillDescriptor(sk), sk.hash); })"
+   ```
+4. If pinning as `verified`, record the printed SHA-256 digest in `skills/hashes.json` and run `npm run audit:security`.

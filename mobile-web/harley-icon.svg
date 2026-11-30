@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <radialGradient id="bgGrad" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#1E222D"/>
+      <stop offset="60%" stop-color="#121419"/>
+      <stop offset="100%" stop-color="#0C0D10"/>
+    </radialGradient>
+    <linearGradient id="armorGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2D3342"/>
+      <stop offset="100%" stop-color="#14171F"/>
+    </linearGradient>
+    <linearGradient id="amberGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FBBF24"/>
+      <stop offset="55%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+    <filter id="amberGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect width="128" height="128" rx="28" fill="url(#bgGrad)"/>
+  <circle cx="64" cy="60" r="38" fill="#F59E0B" opacity="0.12"/>
+
+  <!-- Antenna -->
+  <rect x="61" y="16" width="6" height="10" rx="2" fill="url(#amberGrad)"/>
+  <circle cx="64" cy="14" r="4" fill="#FBBF24" filter="url(#amberGlow)"/>
+
+  <!-- Robot Head Chassis -->
+  <path d="M40 34C40 27.5 45 23 51.5 23H76.5C83 23 88 27.5 88 34L89 55C89 60.5 84.5 65 79 65H49C43.5 65 39 60.5 39 55L40 34Z"
+        fill="url(#armorGrad)" stroke="url(#amberGrad)" stroke-width="2.2"/>
+
+  <!-- Visor & Glowing Amber Optics -->
+  <path d="M45 38H83L81.5 52H46.5L45 38Z" fill="#0C0D10"/>
+  <path d="M50 42H59L57.5 48H50V42Z" fill="#FBBF24" filter="url(#amberGlow)"/>
+  <path d="M69 42H78V48H70.5L69 42Z" fill="#FBBF24" filter="url(#amberGlow)"/>
+
+  <!-- Armored Torso + Amber Core -->
+  <path d="M38 78L46 68H82L90 78L86 102H42L38 78Z"
+        fill="url(#armorGrad)" stroke="url(#amberGrad)" stroke-width="2"/>
+  <polygon points="64,75 73,84 64,93 55,84" fill="url(#amberGrad)" filter="url(#amberGlow)"/>
+  <polygon points="64,79 69,84 64,89 59,84" fill="#FEF3C7"/>
+
+  <!-- Left Articulated Claw Hand -->
+  <path d="M22 64L32 55L38 61L29 70L38 79L32 85L20 73L22 64Z"
+        fill="#1A1D24" stroke="#F59E0B" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M25 53L36 52L33 58L24 61Z" fill="#FBBF24"/>
+  <path d="M25 87L36 88L33 82L24 79Z" fill="#D97706"/>
+
+  <!-- Right Articulated Claw Hand -->
+  <path d="M106 64L96 55L90 61L99 70L90 79L96 85L108 73L106 64Z"
+        fill="#1A1D24" stroke="#F59E0B" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M103 53L92 52L95 58L104 61Z" fill="#FBBF24"/>
+  <path d="M103 87L92 88L95 82L104 79Z" fill="#D97706"/>
+</svg>

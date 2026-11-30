@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" role="img" aria-label="Harley">
+  <rect x="0.75" y="0.75" width="14.5" height="14.5" rx="3.5" fill="#121419" stroke="#F59E0B" stroke-width="1.2"/>
+  <rect x="3.5" y="3.5" width="9" height="5" rx="2" fill="#090A0D" stroke="#FBBF24" stroke-width="0.8"/>
+  <rect x="5" y="5" width="2.2" height="2" rx="0.8" fill="#FBBF24"/>
+  <rect x="8.8" y="5" width="2.2" height="2" rx="0.8" fill="#FBBF24"/>
+  <polygon points="8,9.8 10.2,12 8,14.2 5.8,12" fill="#F59E0B"/>
+  <path d="M3.5 9.5 C1.8 10.5 1.8 13 3.8 14" fill="none" stroke="#FBBF24" stroke-width="1.2" stroke-linecap="round"/>
+  <path d="M12.5 9.5 C14.2 10.5 14.2 13 12.2 14" fill="none" stroke="#FBBF24" stroke-width="1.2" stroke-linecap="round"/>
+</svg>

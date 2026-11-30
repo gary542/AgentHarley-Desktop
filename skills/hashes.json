@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "algorithm": "sha256",
+  "generatedAt": "2026-11-30T14:24:12.767Z",
+  "skills": {
+    "builtin-browser-ops": {
+      "path": "skills/builtin-browser-ops/SKILL.md",
+      "sha256": "f5cf99a2d8b195bc5e0dc41a91a7a8dd6aa29fb45b67a3058adfb91bd1ab5a0b",
+      "bytes": 2207
+    },
+    "chrome-bridge-navigator": {
+      "path": "skills/chrome-bridge-navigator/SKILL.md",
+      "sha256": "0e503842ae6b9065ea736a09578f5940a9099a045c8b6521f49040c55bd93894",
+      "bytes": 2417
+    },
+    "firewall-guardian": {
+      "path": "skills/firewall-guardian/SKILL.md",
+      "sha256": "b3a3c9d6badad7ef79960ea3c6a2d0cae4a45bab1a0554d217744da0437b76c7",
+      "bytes": 2036
+    },
+    "mobile-voice-messenger": {
+      "path": "skills/mobile-voice-messenger/SKILL.md",
+      "sha256": "8df7637c29ede856a356fe76fb96567e7624260f66685016703392dcb2bb0f8d",
+      "bytes": 2106
+    },
+    "research-extractor": {
+      "path": "skills/research-extractor/SKILL.md",
+      "sha256": "b7f9624527deb6d7a73e3c6c45d61490c3c38c32a097bae80c44755bc4ad77a3",
+      "bytes": 1695
+    }
+  }
+}

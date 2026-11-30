@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Harley AI Agent Logo">
+  <defs>
+    <!-- Ambient Charcoal & Molten Amber Gradients -->
+    <radialGradient id="bgGlow" cx="50%" cy="46%" r="54%">
+      <stop offset="0%" stop-color="#242833" />
+      <stop offset="55%" stop-color="#121419" />
+      <stop offset="100%" stop-color="#0C0D10" />
+    </radialGradient>
+    <radialGradient id="amberHalo" cx="50%" cy="56%" r="42%">
+      <stop offset="0%" stop-color="#FBBF24" stop-opacity="0.34" />
+      <stop offset="45%" stop-color="#F59E0B" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#92400E" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="armorDark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2E3340" />
+      <stop offset="45%" stop-color="#1A1D24" />
+      <stop offset="100%" stop-color="#0E1015" />
+    </linearGradient>
+    <linearGradient id="armorEdge" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FBBF24" />
+      <stop offset="52%" stop-color="#F59E0B" />
+      <stop offset="100%" stop-color="#92400E" />
+    </linearGradient>
+    <linearGradient id="moltenCore" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#FEF3C7" />
+      <stop offset="35%" stop-color="#FBBF24" />
+      <stop offset="72%" stop-color="#F59E0B" />
+      <stop offset="100%" stop-color="#D97706" />
+    </linearGradient>
+    <linearGradient id="clawMetal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#363C4B" />
+      <stop offset="55%" stop-color="#1C2029" />
+      <stop offset="100%" stop-color="#111319" />
+    </linearGradient>
+    <filter id="amberBlur" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="8" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000000" flood-opacity="0.65" />
+    </filter>
+  </defs>
+
+  <!-- Rounded Squircle Chassis -->
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#bgGlow)" stroke="#242833" stroke-width="4" />
+  <rect x="24" y="24" width="464" height="464" rx="100" fill="none" stroke="url(#armorEdge)" stroke-opacity="0.32" stroke-width="2" />
+  <circle cx="256" cy="284" r="196" fill="url(#amberHalo)" />
+
+  <!-- Subtle Geometric Telemetry Ring -->
+  <circle cx="256" cy="264" r="168" fill="none" stroke="#F59E0B" stroke-opacity="0.14" stroke-width="1.5" stroke-dasharray="10 10" />
+
+  <!-- Robot Shoulders & Torso Armor -->
+  <g filter="url(#softShadow)">
+    <path d="M138 358 C144 300 186 276 256 276 C326 276 368 300 374 358 L358 430 C326 446 292 454 256 454 C220 454 186 446 154 430 Z"
+          fill="url(#armorDark)" stroke="#303645" stroke-width="3" />
+    <!-- Chest Seam Accents -->
+    <path d="M180 308 L216 340 L216 426 M332 308 L296 340 L296 426"
+          fill="none" stroke="#F59E0B" stroke-opacity="0.35" stroke-width="2.5" stroke-linecap="round" />
+
+    <!-- Armored Neck Conduit -->
+    <rect x="228" y="242" width="56" height="42" rx="10" fill="#121419" stroke="#2D3240" stroke-width="2.5" />
+    <line x1="238" y1="258" x2="274" y2="258" stroke="#F59E0B" stroke-opacity="0.55" stroke-width="2.5" stroke-linecap="round" />
+    <line x1="242" y1="269" x2="270" y2="269" stroke="#D97706" stroke-opacity="0.45" stroke-width="2.5" stroke-linecap="round" />
+
+    <!-- Futuristic Armored Robot Head -->
+    <path d="M170 154 C170 104 206 78 256 78 C306 78 342 104 342 154 L334 214 C330 238 302 254 256 254 C210 254 182 238 178 214 Z"
+          fill="url(#armorDark)" stroke="url(#armorEdge)" stroke-width="3" />
+    <!-- Crown Crest & Side Ear Fins -->
+    <path d="M236 78 L256 58 L276 78 Z" fill="url(#moltenCore)" />
+    <path d="M168 156 L148 166 L152 206 L174 210 Z" fill="#1A1D24" stroke="#F59E0B" stroke-opacity="0.6" stroke-width="2" />
+    <path d="M344 156 L364 166 L360 206 L338 210 Z" fill="#1A1D24" stroke="#F59E0B" stroke-opacity="0.6" stroke-width="2" />
+
+    <!-- Visor Recess -->
+    <path d="M188 158 C194 140 218 134 256 134 C294 134 318 140 324 158 L318 196 C312 208 288 214 256 214 C224 214 200 208 194 196 Z"
+          fill="#0A0B0E" stroke="#2B303D" stroke-width="2.5" />
+
+    <!-- Glowing Molten Amber Optics -->
+    <g filter="url(#amberBlur)">
+      <path d="M204 168 C210 158 232 158 242 168 L236 184 C226 189 212 188 206 182 Z" fill="url(#moltenCore)" />
+      <path d="M308 168 C302 158 280 158 270 168 L276 184 C286 189 300 188 306 182 Z" fill="url(#moltenCore)" />
+      <!-- Precision Optic Glints -->
+      <circle cx="222" cy="172" r="3.5" fill="#FFFBEB" />
+      <circle cx="290" cy="172" r="3.5" fill="#FFFBEB" />
+    </g>
+    <!-- Lower Chin Vent -->
+    <path d="M232 232 L280 232" stroke="#F59E0B" stroke-opacity="0.65" stroke-width="3" stroke-linecap="round" />
+  </g>
+
+  <!-- Central Molten Amber Reactor Core -->
+  <g filter="url(#amberBlur)">
+    <polygon points="256,312 288,332 288,370 256,390 224,370 224,332"
+             fill="#121419" stroke="url(#moltenCore)" stroke-width="4" />
+    <polygon points="256,324 277,337 277,365 256,378 235,365 235,337"
+             fill="url(#moltenCore)" />
+    <circle cx="256" cy="351" r="10" fill="#FFFBEB" fill-opacity="0.9" />
+  </g>
+
+  <!-- Left Articulated Mechanical Claw Hand Framing the Core -->
+  <g filter="url(#softShadow)">
+    <!-- Wrist / Gauntlet -->
+    <path d="M74 378 L124 342 L154 374 L112 422 Z" fill="url(#clawMetal)" stroke="#F59E0B" stroke-opacity="0.7" stroke-width="2.5" />
+    <!-- Upper Claw Pincer -->
+    <path d="M124 342 C122 292 152 256 202 252 C180 272 172 296 178 320 L152 344 Z"
+          fill="url(#clawMetal)" stroke="url(#armorEdge)" stroke-width="3" stroke-linejoin="round" />
+    <!-- Lower Claw Pincer -->
+    <path d="M138 386 C158 416 196 426 226 410 C200 404 184 390 176 368 L148 362 Z"
+          fill="url(#clawMetal)" stroke="url(#armorEdge)" stroke-width="3" stroke-linejoin="round" />
+    <!-- Joint Rivet -->
+    <circle cx="144" cy="364" r="10" fill="#121419" stroke="#FBBF24" stroke-width="3" />
+    <circle cx="144" cy="364" r="4" fill="#FBBF24" />
+  </g>
+
+  <!-- Right Articulated Mechanical Claw Hand Framing the Core -->
+  <g filter="url(#softShadow)">
+    <!-- Wrist / Gauntlet -->
+    <path d="M438 378 L388 342 L358 374 L400 422 Z" fill="url(#clawMetal)" stroke="#F59E0B" stroke-opacity="0.7" stroke-width="2.5" />
+    <!-- Upper Claw Pincer -->
+    <path d="M388 342 C390 292 360 256 310 252 C332 272 340 296 334 320 L360 344 Z"
+          fill="url(#clawMetal)" stroke="url(#armorEdge)" stroke-width="3" stroke-linejoin="round" />
+    <!-- Lower Claw Pincer -->
+    <path d="M374 386 C354 416 316 426 286 410 C312 404 328 390 336 368 L364 362 Z"
+          fill="url(#clawMetal)" stroke="url(#armorEdge)" stroke-width="3" stroke-linejoin="round" />
+    <!-- Joint Rivet -->
+    <circle cx="368" cy="364" r="10" fill="#121419" stroke="#FBBF24" stroke-width="3" />
+    <circle cx="368" cy="364" r="4" fill="#FBBF24" />
+  </g>
+</svg>

@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Subtle Ambient Amber Core Halo -->
+    <path
+        android:fillAlpha="0.16"
+        android:fillColor="#F59E0B"
+        android:pathData="M54,26 A28,28 0 1,1 53.99,26 Z" />
+
+    <!-- Armored Robot Torso / Shoulders -->
+    <path
+        android:pathData="M34,64 L40,56 L68,56 L74,64 L71,78 L37,78 Z"
+        android:strokeWidth="1.5"
+        android:strokeColor="#F59E0B">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="54"
+                android:endY="78"
+                android:startX="54"
+                android:startY="56"
+                android:type="linear">
+                <item android:color="#242833" android:offset="0.0" />
+                <item android:color="#121419" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Glowing Molten Amber Reactor Core on Chest -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M54,62 L60,68 L54,74 L48,68 Z" />
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M54,64.8 L57.2,68 L54,71.2 L50.8,68 Z" />
+
+    <!-- Robot Armored Head Chassis -->
+    <path
+        android:pathData="M38,32 C38,27 42,24 47,24 L61,24 C66,24 70,27 70,32 L71,48 C71,52 67,55 62,55 L46,55 C41,55 37,52 37,48 Z"
+        android:strokeWidth="1.6"
+        android:strokeColor="#F59E0B">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="54"
+                android:endY="55"
+                android:startX="54"
+                android:startY="24"
+                android:type="linear">
+                <item android:color="#2A2F3D" android:offset="0.0" />
+                <item android:color="#121419" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Antenna Crest -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M52.5,18 L55.5,18 L56.5,24 L51.5,24 Z" />
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M54,15 A2.5,2.5 0 1,1 53.99,15 Z" />
+
+    <!-- Dark Visor Slit -->
+    <path
+        android:fillColor="#0C0D10"
+        android:pathData="M41,35 L67,35 L66,45 L42,45 Z" />
+
+    <!-- Molten Amber Glowing Optics -->
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M45,38 L51.5,38 L50.5,42.5 L45,42.5 Z" />
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M56.5,38 L63,38 L63,42.5 L57.5,42.5 Z" />
+
+    <!-- Left Articulated Mechanical Claw Hand -->
+    <path
+        android:fillColor="#1A1D24"
+        android:pathData="M24,52 L31,46 L35,50 L29,57 L35,64 L31,68 L23,60 Z"
+        android:strokeWidth="1.5"
+        android:strokeColor="#F59E0B" />
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M26,44 L33,44 L31,48 L25,50 Z" />
+    <path
+        android:fillColor="#D97706"
+        android:pathData="M26,70 L33,70 L31,66 L25,64 Z" />
+
+    <!-- Right Articulated Mechanical Claw Hand -->
+    <path
+        android:fillColor="#1A1D24"
+        android:pathData="M84,52 L77,46 L73,50 L79,57 L73,64 L77,68 L85,60 Z"
+        android:strokeWidth="1.5"
+        android:strokeColor="#F59E0B" />
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M82,44 L75,44 L77,48 L83,50 Z" />
+    <path
+        android:fillColor="#D97706"
+        android:pathData="M82,70 L75,70 L77,66 L83,64 Z" />
+</vector>

@@ -1,0 +1,17 @@
+{
+  "name": "@harley/desktop-app",
+  "version": "1.0.0",
+  "description": "Harley Desktop Studio — Autonomous AI Agent Console, Built-In Browser, Agent Firewall Shield & Multi-Model Hub",
+  "private": true,
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "start": "node launch-web.mjs",
+    "web": "node launch-web.mjs",
+    "electron": "electron .",
+    "check": "node --check main.js && node --check preload.js && node --check launch-web.mjs && node --check renderer/components.js && node --check renderer/browser-engine.js && node --check renderer/app.js"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0"
+  }
+}

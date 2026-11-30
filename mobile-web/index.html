@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#F59E0B" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Harley Mobile Companion</title>
+  <link rel="manifest" href="/mobile/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/mobile/harley-icon.svg" />
+  <link rel="apple-touch-icon" href="/assets/harley-icon-128.png" />
+  <link rel="stylesheet" href="/mobile/mobile.css" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+
+  <!-- Floating Glowing Amber Push Toast Stack -->
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <!-- Inline Harley Robot-with-Claw-Hands SVG -->
+          <svg viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="128" height="128" rx="28" fill="#121419"/>
+            <circle cx="64" cy="60" r="36" fill="#F59E0B" opacity="0.14"/>
+            <rect x="61" y="16" width="6" height="10" rx="2" fill="#F59E0B"/>
+            <circle cx="64" cy="14" r="4" fill="#FBBF24"/>
+            <path d="M40 34C40 27.5 45 23 51.5 23H76.5C83 23 88 27.5 88 34L89 55C89 60.5 84.5 65 79 65H49C43.5 65 39 60.5 39 55L40 34Z"
+                  fill="#1F2430" stroke="#F59E0B" stroke-width="2.5"/>
+            <path d="M45 38H83L81.5 52H46.5L45 38Z" fill="#0C0D10"/>
+            <path d="M50 42H59L57.5 48H50V42Z" fill="#FBBF24"/>
+            <path d="M69 42H78V48H70.5L69 42Z" fill="#FBBF24"/>
+            <path d="M38 78L46 68H82L90 78L86 102H42L38 78Z" fill="#1A1D24" stroke="#F59E0B" stroke-width="2.2"/>
+            <polygon points="64,75 73,84 64,93 55,84" fill="#F59E0B"/>
+            <path d="M22 64L32 55L38 61L29 70L38 79L32 85L20 73L22 64Z" fill="#1A1D24" stroke="#F59E0B" stroke-width="2.2"/>
+            <path d="M106 64L96 55L90 61L99 70L90 79L96 85L108 73L106 64Z" fill="#1A1D24" stroke="#F59E0B" stroke-width="2.2"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">HARLEY</div>
+          <div id="headerSubtitle" class="brand-subtitle">Mobile Companion PWA</div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="notifPermBtn" class="pill-btn hidden" type="button" title="Enable Push Alerts">
+          Enable Alerts
+        </button>
+        <div id="connectionPill" class="status-pill offline">
+          <span class="status-dot"></span>
+          <span id="connectionLabel">OFFLINE</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Tab Views -->
+    <main class="main-content">
+      <!-- VOICE CONSOLE VIEW -->
+      <section id="view-voice" class="view active" role="tabpanel" aria-label="Voice Console">
+        <div id="unpairedBanner" class="cta-banner hidden">
+          <div>
+            <strong>Pair with Harley Desktop</strong>
+            <p>Enter your 6-digit pairing code to enable live voice &amp; push notifications.</p>
+          </div>
+          <button id="goPairBtn" class="btn btn-amber-sm" type="button">Pair</button>
+        </div>
+
+        <div class="card voice-stage">
+          <div class="stage-meta">
+            <span id="voiceStageTitle" class="mono-label">VOICE CONSOLE</span>
+            <span id="voiceTimer" class="mono-label accent">READY</span>
+          </div>
+
+          <div class="orb-wrapper">
+            <div class="orb-ring ring-1"></div>
+            <div class="orb-ring ring-2"></div>
+            <div class="orb-ring ring-3"></div>
+            <button id="micOrbBtn" class="mic-orb" type="button" aria-label="Record voice note">
+              <svg id="micIcon" viewBox="0 0 24 24" fill="currentColor" width="34" height="34">
+                <path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/>
+              </svg>
+              <svg id="stopIcon" class="hidden" viewBox="0 0 24 24" fill="currentColor" width="32" height="32">
+                <rect x="6" y="6" width="12" height="12" rx="2.5"/>
+              </svg>
+            </button>
+          </div>
+
+          <canvas id="waveformCanvas" class="waveform-canvas" width="320" height="56"></canvas>
+
+          <p id="voiceHint" class="voice-hint">Tap orb to record a voice note for Harley</p>
+
+          <div class="voice-utility-row">
+            <button id="cancelRecordBtn" class="btn btn-ghost hidden" type="button">Discard</button>
+            <button id="demoVoiceBtn" class="btn btn-subtle" type="button" title="Send a simulated voice note if microphone is unavailable">
+              Send Demo Voice Note
+            </button>
+          </div>
+        </div>
+
+        <div class="section-header">
+          <span class="mono-label">LIVE TASK &amp; PUSH STREAM</span>
+          <span id="streamCount" class="mono-muted">0 events</span>
+        </div>
+
+        <div id="timelineList" class="timeline-list">
+          <div class="empty-state">
+            <div class="empty-title">Harley is standing by</div>
+            <div class="empty-sub">Record a voice note or type a command below.</div>
+          </div>
+        </div>
+
+        <form id="quickCommandForm" class="command-bar">
+          <input
+            id="quickCommandInput"
+            type="text"
+            placeholder="Quick command to Harley..."
+            autocomplete="off"
+          />
+          <button id="quickSendBtn" class="send-btn" type="submit" aria-label="Send command">
+            <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20">
+              <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+            </svg>
+          </button>
+        </form>
+      </section>
+
+      <!-- FIREWALL APPROVALS VIEW -->
+      <section id="view-approvals" class="view" role="tabpanel" aria-label="Firewall Approvals">
+        <div class="section-header">
+          <div>
+            <div class="mono-label accent">FIREWALL HITL QUEUE</div>
+            <div id="approvalsSubtitle" class="sub-copy">0 pending security decisions</div>
+          </div>
+          <button id="refreshApprovalsBtn" class="btn btn-subtle" type="button">Refresh</button>
+        </div>
+
+        <div id="approvalsList" class="approvals-list">
+          <div class="empty-state">
+            <div class="empty-title">All Clear — Firewall Guard Active</div>
+            <div class="empty-sub">Sensitive agent actions requiring human approval will appear here and trigger a push alert.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAIRING & DIAGNOSTICS VIEW -->
+      <section id="view-pairing" class="view" role="tabpanel" aria-label="Desktop Pairing">
+        <div class="card pairing-card">
+          <div class="stage-meta">
+            <span class="mono-label accent">DESKTOP GATEWAY PAIRING</span>
+            <span id="pairStateBadge" class="badge">UNPAIRED</span>
+          </div>
+
+          <form id="pairForm" class="stack-form">
+            <label class="field">
+              <span>Gateway Origin</span>
+              <input id="gatewayOriginInput" type="text" placeholder="http://192.168.1.100:4789" />
+            </label>
+
+            <label class="field">
+              <span>6-Digit Pairing Code</span>
+              <input
+                id="pairingCodeInput"
+                type="text"
+                inputmode="numeric"
+                maxlength="6"
+                placeholder="Enter 6-digit code from Desktop"
+              />
+            </label>
+
+            <label class="field">
+              <span>Device Name</span>
+              <input id="deviceNameInput" type="text" placeholder="Android Mobile PWA" />
+            </label>
+
+            <div class="btn-row">
+              <button id="pairSubmitBtn" class="btn btn-amber" type="submit">Pair Device</button>
+              <button id="autoFetchCodeBtn" class="btn btn-subtle" type="button">Fetch Local Info</button>
+            </div>
+          </form>
+
+          <p id="pairFeedback" class="feedback-line"></p>
+        </div>
+
+        <div class="card diagnostics-card">
+          <div class="mono-label">SECURITY &amp; TRANSPORT DIAGNOSTICS</div>
+          <div class="diag-grid">
+            <div class="diag-row">
+              <span>Live Transport</span>
+              <strong id="diagTransport" class="mono-val">NONE</strong>
+            </div>
+            <div class="diag-row">
+              <span>Gateway Health</span>
+              <strong id="diagHealth" class="mono-val">CHECKING...</strong>
+            </div>
+            <div class="diag-row">
+              <span>Notifications</span>
+              <strong id="diagNotif" class="mono-val">DEFAULT</strong>
+            </div>
+            <div class="diag-row">
+              <span>Fingerprint</span>
+              <strong id="diagFingerprint" class="mono-val">UNPAIRED</strong>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button id="pingGatewayBtn" class="btn btn-subtle" type="button">Ping Gateway</button>
+            <button id="testPushBtn" class="btn btn-subtle" type="button">Test Push</button>
+            <button id="unpairBtn" class="btn btn-danger-outline hidden" type="button">Unpair</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav" role="tablist">
+      <button class="nav-item active" data-tab="voice" role="tab" aria-selected="true" type="button">
+        <svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22">
+          <path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/>
+        </svg>
+        <span>Voice</span>
+      </button>
+
+      <button class="nav-item" data-tab="approvals" role="tab" aria-selected="false" type="button">
+        <span class="nav-icon-wrap">
+          <svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22">
+            <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/>
+          </svg>
+          <span id="approvalsNavBadge" class="nav-badge hidden">0</span>
+        </span>
+        <span>Approvals</span>
+      </button>
+
+      <button class="nav-item" data-tab="pairing" role="tab" aria-selected="false" type="button">
+        <svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22">
+          <path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/>
+        </svg>
+        <span>Pairing</span>
+      </button>
+    </nav>
+  </div>
+
+  <script src="/mobile/mobile.js" defer></script>
+</body>
+</html>

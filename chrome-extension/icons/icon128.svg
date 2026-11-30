@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Harley Extension Bridge Logo">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1A1D24"/>
+      <stop offset="55%" stop-color="#121419"/>
+      <stop offset="100%" stop-color="#0C0D10"/>
+    </linearGradient>
+    <linearGradient id="amberGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FBBF24"/>
+      <stop offset="50%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+    <linearGradient id="armorGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2A2F3C"/>
+      <stop offset="100%" stop-color="#14171E"/>
+    </linearGradient>
+    <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FDE68A" stop-opacity="0.95"/>
+      <stop offset="45%" stop-color="#F59E0B" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Charcoal Badge Base -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bgGrad)" stroke="url(#amberGrad)" stroke-width="3.5"/>
+
+  <!-- Subtle Ambient Core Glow -->
+  <circle cx="64" cy="72" r="38" fill="url(#coreGlow)" opacity="0.28"/>
+
+  <!-- Antennae / Crest -->
+  <path d="M52 24 L56 14 L64 19 L72 14 L76 24" fill="none" stroke="url(#amberGrad)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Robot Head Helmet -->
+  <path d="M40 34 C40 27 46 23 64 23 C82 23 88 27 88 34 L91 54 C91 61 84 66 64 66 C44 66 37 61 37 54 Z" fill="url(#armorGrad)" stroke="#383F50" stroke-width="2"/>
+
+  <!-- Visor Cutout -->
+  <rect x="44" y="36" width="40" height="18" rx="8" fill="#090A0D" stroke="url(#amberGrad)" stroke-width="1.8"/>
+
+  <!-- Molten Amber Optics -->
+  <rect x="50" y="41" width="10" height="8" rx="3.5" fill="url(#amberGrad)"/>
+  <rect x="68" y="41" width="10" height="8" rx="3.5" fill="url(#amberGrad)"/>
+  <circle cx="53.5" cy="43.5" r="1.6" fill="#FEF3C7"/>
+  <circle cx="71.5" cy="43.5" r="1.6" fill="#FEF3C7"/>
+
+  <!-- Torso Core Shield -->
+  <path d="M46 72 L64 68 L82 72 L78 102 L64 108 L50 102 Z" fill="url(#armorGrad)" stroke="#383F50" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="64,77 73,88 64,99 55,88" fill="url(#amberGrad)"/>
+  <polygon points="64,82 68.5,88 64,94 59.5,88" fill="#FEF3C7"/>
+
+  <!-- Left Articulated Mechanical Claw Hand -->
+  <path d="M35 68 L22 76 L20 92" fill="none" stroke="#475066" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M22 86 C14 91 14 103 24 108 L29 102 C23 99 23 93 28 90 Z" fill="url(#amberGrad)"/>
+  <path d="M26 84 C34 86 38 96 34 106 L28 103 C31 97 29 92 25 90 Z" fill="url(#amberGrad)"/>
+  <circle cx="23" cy="84" r="4" fill="#1A1D24" stroke="#FBBF24" stroke-width="2"/>
+
+  <!-- Right Articulated Mechanical Claw Hand -->
+  <path d="M93 68 L106 76 L108 92" fill="none" stroke="#475066" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M106 86 C114 91 114 103 104 108 L99 102 C105 99 105 93 100 90 Z" fill="url(#amberGrad)"/>
+  <path d="M102 84 C94 86 90 96 94 106 L100 103 C97 97 99 92 103 90 Z" fill="url(#amberGrad)"/>
+  <circle cx="105" cy="84" r="4" fill="#1A1D24" stroke="#FBBF24" stroke-width="2"/>
+</svg>

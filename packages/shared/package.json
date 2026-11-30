@@ -1,0 +1,19 @@
+{
+  "name": "@harley/shared",
+  "version": "1.0.0",
+  "description": "Zero-dependency shared protocol, crypto, skills parser, theme tokens, and RFC 6455 WebSocket primitives for Harley.",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./protocol": "./src/protocol.mjs",
+    "./skills-parser": "./src/skills-parser.mjs",
+    "./theme": "./src/theme.mjs",
+    "./crypto": "./src/crypto-utils.mjs",
+    "./ws": "./src/ws-minimal.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {}
+}

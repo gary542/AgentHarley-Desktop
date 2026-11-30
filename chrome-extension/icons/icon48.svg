@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="Harley Extension Bridge Icon">
+  <defs>
+    <linearGradient id="bg48" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1A1D24"/>
+      <stop offset="100%" stop-color="#0C0D10"/>
+    </linearGradient>
+    <linearGradient id="amb48" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FBBF24"/>
+      <stop offset="55%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="44" height="44" rx="11" fill="url(#bg48)" stroke="url(#amb48)" stroke-width="2"/>
+  <path d="M19 10 L21 6 L24 8.5 L27 6 L29 10" fill="none" stroke="url(#amb48)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="13" y="11" width="22" height="14" rx="5" fill="#232834" stroke="#3B4254" stroke-width="1.2"/>
+  <rect x="16" y="14" width="16" height="8" rx="3.5" fill="#090A0D" stroke="url(#amb48)" stroke-width="1"/>
+  <rect x="18.5" y="16" width="4.2" height="4" rx="1.5" fill="url(#amb48)"/>
+  <rect x="25.3" y="16" width="4.2" height="4" rx="1.5" fill="url(#amb48)"/>
+  <!-- Torso Core -->
+  <polygon points="24,28 29,34 24,40 19,34" fill="url(#amb48)"/>
+  <polygon points="24,31 26.5,34 24,37 21.5,34" fill="#FEF3C7"/>
+  <!-- Left & Right Claws -->
+  <path d="M13 27 C7 29 6 36 11 40 L14 37 C11 35 11 32 14 30 Z" fill="url(#amb48)"/>
+  <path d="M35 27 C41 29 42 36 37 40 L34 37 C37 35 37 32 34 30 Z" fill="url(#amb48)"/>
+</svg>

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Harley Extension Bridge</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="ambient-glow" aria-hidden="true"></div>
+
+  <div class="shell">
+    <!-- Header with Harley Robot-with-Claw-Hands SVG & Live Connection Pill -->
+    <header class="header fade-in">
+      <div class="brand-group">
+        <div class="logo-ring" aria-hidden="true">
+          <svg class="harley-logo" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="hBg" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#1E222C" />
+                <stop offset="100%" stop-color="#0C0D10" />
+              </linearGradient>
+              <linearGradient id="hAmber" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#FBBF24" />
+                <stop offset="50%" stop-color="#F59E0B" />
+                <stop offset="100%" stop-color="#D97706" />
+              </linearGradient>
+              <linearGradient id="hArmor" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#2D3342" />
+                <stop offset="100%" stop-color="#14171F" />
+              </linearGradient>
+            </defs>
+            <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#hBg)" stroke="url(#hAmber)" stroke-width="3.5" />
+            <path d="M52 24 L56 14 L64 19 L72 14 L76 24" stroke="url(#hAmber)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M40 34 C40 27 46 23 64 23 C82 23 88 27 88 34 L91 54 C91 61 84 66 64 66 C44 66 37 61 37 54 Z" fill="url(#hArmor)" stroke="#3E4659" stroke-width="2" />
+            <rect x="44" y="36" width="40" height="18" rx="8" fill="#090A0D" stroke="url(#hAmber)" stroke-width="1.8" />
+            <rect x="50" y="41" width="10" height="8" rx="3.5" fill="url(#hAmber)" />
+            <rect x="68" y="41" width="10" height="8" rx="3.5" fill="url(#hAmber)" />
+            <circle cx="53.5" cy="43.5" r="1.6" fill="#FEF3C7" />
+            <circle cx="71.5" cy="43.5" r="1.6" fill="#FEF3C7" />
+            <path d="M46 72 L64 68 L82 72 L78 102 L64 108 L50 102 Z" fill="url(#hArmor)" stroke="#3E4659" stroke-width="2" stroke-linejoin="round" />
+            <polygon points="64,77 73,88 64,99 55,88" fill="url(#hAmber)" />
+            <polygon points="64,82 68.5,88 64,94 59.5,88" fill="#FEF3C7" />
+            <path d="M35 68 L22 76 L20 92" stroke="#4B556B" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M22 86 C14 91 14 103 24 108 L29 102 C23 99 23 93 28 90 Z" fill="url(#hAmber)" />
+            <path d="M26 84 C34 86 38 96 34 106 L28 103 C31 97 29 92 25 90 Z" fill="url(#hAmber)" />
+            <circle cx="23" cy="84" r="4" fill="#1A1D24" stroke="#FBBF24" stroke-width="2" />
+            <path d="M93 68 L106 76 L108 92" stroke="#4B556B" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M106 86 C114 91 114 103 104 108 L99 102 C105 99 105 93 100 90 Z" fill="url(#hAmber)" />
+            <path d="M102 84 C94 86 90 96 94 106 L100 103 C97 97 99 92 103 90 Z" fill="url(#hAmber)" />
+            <circle cx="105" cy="84" r="4" fill="#1A1D24" stroke="#FBBF24" stroke-width="2" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">HARLEY</h1>
+          <p class="brand-sub">Chrome Extension Bridge</p>
+        </div>
+      </div>
+
+      <button id="connectionPill" class="status-pill status-disconnected" type="button" title="Click to reconnect">
+        <span class="status-dot"></span>
+        <span id="connectionLabel">Disconnected</span>
+      </button>
+    </header>
+
+    <!-- Global Emergency Pause / Kill Switch -->
+    <section class="fade-in stagger-1">
+      <button id="pauseBtn" class="kill-switch" type="button">
+        <span class="kill-icon" id="pauseIcon">II</span>
+        <span class="kill-copy">
+          <strong id="pauseTitle">Emergency Pause / Reclaim Control</strong>
+          <small id="pauseSub">Instantly blocks all gateway tool calls</small>
+        </span>
+      </button>
+    </section>
+
+    <!-- Current Tab Explicit Authorization Card -->
+    <section class="card fade-in stagger-2" aria-label="Current Tab Authorization">
+      <div class="card-head">
+        <span class="card-title">Current Tab Scope</span>
+        <div class="tab-meta-actions">
+          <span id="allowedCountBadge" class="count-badge">0 allowed</span>
+          <button id="revokeAllBtn" class="text-btn" type="button" title="Revoke Harley access from all tabs">Revoke All</button>
+        </div>
+      </div>
+
+      <div class="tab-info-row">
+        <div class="tab-text">
+          <div id="tabTitle" class="tab-title">Inspecting active tab…</div>
+          <div id="tabUrl" class="tab-url">—</div>
+        </div>
+        <span id="tabSecurityBadge" class="sec-badge sec-safe">Safe</span>
+      </div>
+
+      <div id="tabWarningBanner" class="warning-banner hidden"></div>
+
+      <label class="toggle-row" for="allowTabToggle">
+        <span class="toggle-label">
+          <strong>Allow Harley on this tab</strong>
+          <small id="allowTabHint">Explicit per-tab opt-in (zero global access)</small>
+        </span>
+        <span class="switch">
+          <input id="allowTabToggle" type="checkbox" />
+          <span class="slider"></span>
+        </span>
+      </label>
+
+      <div id="sensitiveConfirmBox" class="sensitive-confirm hidden">
+        <p id="sensitiveConfirmText">Protected banking/auth domain detected. Override only if you trust this action.</p>
+        <div class="sensitive-actions">
+          <button id="confirmSensitiveBtn" class="btn-danger-sm" type="button">Authorize Protected Tab</button>
+          <button id="cancelSensitiveBtn" class="btn-ghost-sm" type="button">Cancel</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Modular Tool Packs -->
+    <section class="card fade-in stagger-3" aria-label="Modular Tool Packs">
+      <div class="card-head">
+        <span class="card-title">Modular Tool Packs</span>
+        <span id="enabledToolsCount" class="muted-meta">11 tools active</span>
+      </div>
+
+      <div class="packs-grid">
+        <label class="pack-tile" data-pack="navigator">
+          <div class="pack-top">
+            <span class="pack-name">Navigator</span>
+            <span class="switch switch-sm">
+              <input type="checkbox" data-pack-toggle="navigator" checked />
+              <span class="slider"></span>
+            </span>
+          </div>
+          <span class="pack-tools">navigate · list · switch</span>
+        </label>
+
+        <label class="pack-tile" data-pack="a11yVision">
+          <div class="pack-top">
+            <span class="pack-name">A11y Vision</span>
+            <span class="switch switch-sm">
+              <input type="checkbox" data-pack-toggle="a11yVision" checked />
+              <span class="slider"></span>
+            </span>
+          </div>
+          <span class="pack-tools">a11y tree · screenshot</span>
+        </label>
+
+        <label class="pack-tile" data-pack="domAction">
+          <div class="pack-top">
+            <span class="pack-name">DOM Action</span>
+            <span class="switch switch-sm">
+              <input type="checkbox" data-pack-toggle="domAction" checked />
+              <span class="slider"></span>
+            </span>
+          </div>
+          <span class="pack-tools">click · type · scroll · text</span>
+        </label>
+
+        <label class="pack-tile" data-pack="researchClipper">
+          <div class="pack-top">
+            <span class="pack-name">Research Clipper</span>
+            <span class="switch switch-sm">
+              <input type="checkbox" data-pack-toggle="researchClipper" checked />
+              <span class="slider"></span>
+            </span>
+          </div>
+          <span class="pack-tools">links · page metadata</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- Gateway Bridge Connection Config -->
+    <section class="card fade-in stagger-4" aria-label="Bridge Connection">
+      <div class="card-head">
+        <span class="card-title">Gateway Bridge</span>
+        <button id="toggleConfigBtn" class="text-btn" type="button">Configure</button>
+      </div>
+
+      <div id="connectionErrorBanner" class="error-banner hidden"></div>
+
+      <form id="configForm" class="config-form">
+        <div class="field">
+          <label for="bridgeUrlInput">Bridge WebSocket URL</label>
+          <input
+            id="bridgeUrlInput"
+            type="url"
+            placeholder="ws://127.0.0.1:4789/ws/bridge"
+            spellcheck="false"
+            autocomplete="off"
+          />
+        </div>
+        <div class="field">
+          <label for="pairingTokenInput">Pairing Token</label>
+          <div class="token-row">
+            <input
+              id="pairingTokenInput"
+              type="password"
+              placeholder="Paste token from Harley Desktop App"
+              spellcheck="false"
+              autocomplete="off"
+            />
+            <button id="toggleTokenVisBtn" class="icon-btn" type="button" title="Show/hide token">Show</button>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button id="saveConfigBtn" class="btn-amber" type="submit">Save &amp; Connect</button>
+          <span id="configStatusMsg" class="config-msg"></span>
+        </div>
+      </form>
+    </section>
+
+    <!-- Live Tool Execution & Firewall Feed -->
+    <section class="card fade-in stagger-5" aria-label="Live Tool Execution Feed">
+      <div class="card-head">
+        <span class="card-title">Live Execution Feed</span>
+        <div class="feed-meta">
+          <span class="stat-ok" title="Allowed tool calls"><strong id="statAllowed">0</strong> OK</span>
+          <span class="stat-blocked" title="Firewall blocked or paused calls"><strong id="statBlocked">0</strong> Guard</span>
+          <button id="clearLogsBtn" class="text-btn" type="button">Clear</button>
+        </div>
+      </div>
+
+      <ul id="executionFeed" class="feed-list">
+        <li class="feed-empty">No tool calls recorded yet. Authorize a tab and send a task from Harley Desktop.</li>
+      </ul>
+    </section>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

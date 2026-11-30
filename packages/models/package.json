@@ -1,0 +1,21 @@
+{
+  "name": "@harley/models",
+  "version": "1.0.0",
+  "description": "Harley Unified Frontier, Subscription-Bridge & Free/Local Model Hub with AES-256-GCM Secret Vault and Task-Aware Failover Router",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./catalog": "./src/catalog.mjs",
+    "./vault": "./src/vault.mjs",
+    "./providers": "./src/providers.mjs",
+    "./subscription-bridge": "./src/subscription-bridge.mjs",
+    "./router": "./src/router.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/models.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

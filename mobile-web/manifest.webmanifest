@@ -1,0 +1,32 @@
+{
+  "name": "Harley Mobile Companion",
+  "short_name": "Harley",
+  "description": "Voice console, real-time push notifications, and Firewall HITL approvals for Harley Desktop AI Agent.",
+  "id": "/mobile/",
+  "start_url": "/mobile/",
+  "scope": "/mobile/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0C0D10",
+  "theme_color": "#F59E0B",
+  "categories": ["productivity", "utilities", "security"],
+  "icons": [
+    {
+      "src": "/mobile/harley-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/harley-icon-128.png",
+      "sizes": "128x128",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/harley-logo-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

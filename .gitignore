@@ -1,0 +1,36 @@
+# Runtime data, encrypted vaults, voice notes & audit logs
+.harley-data/
+*.enc
+*.key
+.env
+.env.*
+!.env.example
+
+# Dependencies & caches
+node_modules/
+npm-debug.log*
+.npm/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+# Electron / Desktop builds
+desktop-app/dist/
+desktop-app/out/
+
+# Android Gradle builds
+android-app/.gradle/
+android-app/local.properties
+android-app/app/build/
+android-app/build/
+android-app/*.iml
+android-app/captures/
+
+# Test & coverage outputs
+coverage/
+tmp/
+*.tmp

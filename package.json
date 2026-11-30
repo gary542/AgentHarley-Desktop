@@ -1,0 +1,32 @@
+{
+  "name": "harley",
+  "version": "1.0.0",
+  "description": "Harley — OpenClaw-inspired local-first Desktop AI Agent Platform with Built-In Browser, Chrome Extension Bridge, 5-Layer Agent Firewall, Frontier/Free Model Hub, and Android Voice & Push Companion.",
+  "type": "module",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "desktop-app"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node packages/gateway/src/index.mjs",
+    "desktop": "node desktop-app/launch-web.mjs",
+    "electron": "npm --workspace=desktop-app run electron",
+    "test": "node --test packages/*/test/*.test.mjs tests/*.test.mjs",
+    "test:unit": "node --test packages/*/test/*.test.mjs",
+    "audit:security": "node -e \"import('./packages/shared/src/index.mjs').then(async (s) => { const fs = await import('node:fs'); const path = await import('node:path'); const hPath = path.resolve('skills/hashes.json'); if (!fs.existsSync(hPath)) { console.log('[audit:security] skills/hashes.json not found yet'); process.exit(0); } const manifest = JSON.parse(fs.readFileSync(hPath, 'utf8')); const entries = manifest.skills && typeof manifest.skills === 'object' ? manifest.skills : manifest; let ok = true; for (const [key, val] of Object.entries(entries)) { const expected = typeof val === 'string' ? val : val?.sha256; const rel = typeof val === 'object' && val?.path ? val.path : key; const full = fs.existsSync(path.resolve(rel)) ? path.resolve(rel) : path.resolve('skills', rel); if (!fs.existsSync(full)) { console.error('MISSING:', rel); ok = false; continue; } const res = s.verifySkillHash(fs.readFileSync(full, 'utf8'), expected); console.log(res.verified ? 'PASS' : 'FAIL', key, rel, res.actualHash?.slice(0, 12)); if (!res.verified) ok = false; } process.exit(ok ? 0 : 1); })\""
+  },
+  "keywords": [
+    "ai-agent",
+    "openclaw",
+    "chrome-extension-bridge",
+    "agent-firewall",
+    "desktop-app",
+    "android-companion",
+    "local-first"
+  ],
+  "license": "MIT"
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@harley/firewall",
+  "version": "1.0.0",
+  "description": "Harley 5-layer Agent Security Firewall (Prompt Guard, Behavioral Red Lines, Egress/SSRF/DLP, Supply-Chain Integrity, Hash-Chained Audit & HITL)",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./prompt-guard": "./src/prompt-guard.mjs",
+    "./red-lines": "./src/red-lines.mjs",
+    "./egress-policy": "./src/egress-policy.mjs",
+    "./supply-chain": "./src/supply-chain.mjs",
+    "./audit-ledger": "./src/audit-ledger.mjs",
+    "./firewall-engine": "./src/firewall-engine.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/firewall.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

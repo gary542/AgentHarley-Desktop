@@ -1,7 +1,7 @@
 {
-  "name": "Harley Mobile Companion",
-  "short_name": "Harley",
-  "description": "Voice console, real-time push notifications, and Firewall HITL approvals for Harley Desktop AI Agent.",
+  "name": "AgentHarley v2.0 · Mobile Companion",
+  "short_name": "Harley v2.0",
+  "description": "AgentHarley v2.0 mobile voice console, 1-tap Quick Playbooks, real-time push alerts, and Smart Two-Tier HITL Firewall approvals.",
   "id": "/mobile/",
   "start_url": "/mobile/",
   "scope": "/mobile/",

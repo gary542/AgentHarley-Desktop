@@ -5,6 +5,7 @@ import { BridgeHub } from './bridge-hub.mjs';
 import { MobileRelay } from './mobile-relay.mjs';
 import { SkillRegistry } from './skill-registry.mjs';
 import { AgentOrchestrator } from './agent-orchestrator.mjs';
+import { PlaybookScheduler } from './playbook-scheduler.mjs';
 
 export {
   createGatewayServer,
@@ -12,6 +13,7 @@ export {
   MobileRelay,
   SkillRegistry,
   AgentOrchestrator,
+  PlaybookScheduler,
 };
 
 /**

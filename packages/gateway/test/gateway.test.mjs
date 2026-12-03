@@ -48,13 +48,19 @@ describe('Harley Core Gateway Integration Suite', () => {
     assert.equal(health.ok, true);
     assert.equal(health.status, 'healthy');
     assert.equal(health.service, 'harley-gateway');
+    assert.equal(health.version, '2.0.0');
 
     const statusRes = await fetch(`${baseUrl}/api/status`);
     assert.equal(statusRes.status, 200);
     const status = await statusRes.json();
     assert.equal(status.ok, true);
-    assert.equal(status.skills.total, 5);
-    assert.equal(status.skills.verified, 5);
+    assert.equal(status.version, '2.0.0');
+    assert.ok(['sqlite', 'jsonl'].includes(status.persistenceBackend));
+    assert.equal(status.memoryLoaded, true);
+    assert.equal(typeof status.playbookCount, 'number');
+    assert.equal(typeof status.exportsCount, 'number');
+    assert.equal(status.skills.total, 6);
+    assert.equal(status.skills.verified, 6);
     assert.equal(status.skills.allVerified, true);
     assert.ok(status.firewall.auditIntegrity.valid);
     assert.ok(status.models.totalModels > 10);
@@ -64,13 +70,13 @@ describe('Harley Core Gateway Integration Suite', () => {
     const listRes = await fetch(`${baseUrl}/api/skills`);
     const list = await listRes.json();
     assert.equal(list.ok, true);
-    assert.equal(list.skills.length, 5);
+    assert.equal(list.skills.length, 6);
     assert.ok(list.skills.every((s) => s.verified === true && s.tampered === false));
 
     const verifyRes = await fetch(`${baseUrl}/api/skills/verify`, { method: 'POST' });
     const verify = await verifyRes.json();
     assert.equal(verify.allVerified, true);
-    assert.equal(verify.verifiedCount, 5);
+    assert.equal(verify.verifiedCount, 6);
 
     const toggleOffRes = await fetch(`${baseUrl}/api/skills/research-extractor/toggle`, {
       method: 'POST',
@@ -491,5 +497,455 @@ describe('Harley Core Gateway Integration Suite', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mode: 'balanced' }),
     });
+  });
+
+  it('11. executes multi-step ReAct loop (>1 round), streams agent.step_progress, and creates downloadable Research Exports', async () => {
+    const desktopWs = connectWebSocket(`${wsBaseUrl}/ws/desktop`);
+    await waitForEvent(desktopWs, 'open');
+
+    const desktopEvents = [];
+    const calledTools = [];
+    desktopWs.on('message', (raw) => {
+      const msg = JSON.parse(raw.toString('utf8'));
+      desktopEvents.push(msg);
+      if (msg.id && msg.method) {
+        calledTools.push(msg.method);
+        if (msg.method === 'browser_navigate') {
+          desktopWs.sendJson({
+            jsonrpc: '2.0',
+            id: msg.id,
+            result: { navigated: true, url: msg.params.url, title: 'AI Models Benchmark' },
+          });
+        } else if (msg.method === 'browser_a11y_snapshot') {
+          desktopWs.sendJson({
+            jsonrpc: '2.0',
+            id: msg.id,
+            result: {
+              url: 'https://research.example.com/benchmarks',
+              title: 'AI Models Benchmark',
+              text: 'Table of models with pricing and latency.',
+            },
+          });
+        } else if (msg.method === 'browser_extract_table') {
+          desktopWs.sendJson({
+            jsonrpc: '2.0',
+            id: msg.id,
+            result: {
+              url: 'https://research.example.com/benchmarks',
+              headers: ['Model', 'Tier', 'LatencyMs'],
+              rows: [
+                { Model: 'Harley Local Core', Tier: 'Free', LatencyMs: 42 },
+                { Model: 'Gemini 2.5 Flash', Tier: 'Free', LatencyMs: 180 },
+              ],
+            },
+          });
+        } else if (msg.method === 'browser_extract_links') {
+          desktopWs.sendJson({
+            jsonrpc: '2.0',
+            id: msg.id,
+            result: {
+              url: 'https://research.example.com/benchmarks',
+              links: [{ text: 'Benchmark Docs', href: 'https://research.example.com/docs' }],
+            },
+          });
+        }
+      }
+    });
+
+    await new Promise((r) => setTimeout(r, 40));
+
+    const chatRes = await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        prompt: 'Research https://research.example.com/benchmarks, extract table data, and export a csv report.',
+        sessionId: 'sess_v2_research',
+        target: 'desktop',
+      }),
+    });
+    assert.equal(chatRes.status, 200);
+    const chat = await chatRes.json();
+    assert.equal(chat.ok, true);
+    assert.equal(chat.status, 'completed');
+
+    // Verify genuine multi-step execution (>1 tool round)
+    const toolSteps = chat.steps.filter((s) => s.kind === 'tool_call');
+    assert.ok(toolSteps.length >= 3, `Expected >=3 multi-step tool calls, got ${toolSteps.length}`);
+    assert.ok(toolSteps.some((s) => s.tool === 'browser_extract_table'));
+    assert.ok(toolSteps.some((s) => s.tool === 'research_export'));
+
+    await new Promise((r) => setTimeout(r, 60));
+    assert.ok(desktopEvents.some((e) => e.type === 'agent.step_progress' && e.maxSteps === 18));
+    assert.ok(desktopEvents.some((e) => e.type === 'export.created'));
+
+    // Verify /api/exports and /api/exports/:id/download
+    const exportsRes = await fetch(`${baseUrl}/api/exports`);
+    const exportsJson = await exportsRes.json();
+    assert.equal(exportsJson.ok, true);
+    assert.ok(exportsJson.exports.length >= 1);
+    const createdExport = exportsJson.exports[0];
+    assert.ok(createdExport.downloadUrl.startsWith('/api/exports/'));
+
+    const dlRes = await fetch(`${baseUrl}${createdExport.downloadUrl}`);
+    assert.equal(dlRes.status, 200);
+    const dlText = await dlRes.text();
+    assert.ok(dlText.length > 10);
+
+    // Also test direct POST /api/exports for JSON format
+    const directRes = await fetch(`${baseUrl}/api/exports`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Direct JSON Summary',
+        format: 'json',
+        rows: [{ name: 'Alpha', score: 99 }],
+        sources: ['https://example.com'],
+      }),
+    });
+    const directJson = await directRes.json();
+    assert.equal(directJson.ok, true);
+    const directDl = await fetch(`${baseUrl}${directJson.export.downloadUrl}`);
+    assert.equal(directDl.status, 200);
+    const parsedDirect = await directDl.json();
+    assert.equal(parsedDirect.title, 'Direct JSON Summary');
+    assert.equal(parsedDirect.rows[0].score, 99);
+
+    desktopWs.close();
+  });
+
+  it('12. enforces Smart Two-Tier Autonomy: autonomous form fill, HITL submit pause with mutationPreview, and exact mid-loop resume', async () => {
+    const desktopWs = connectWebSocket(`${wsBaseUrl}/ws/desktop`);
+    await waitForEvent(desktopWs, 'open');
+
+    const rpcHistory = [];
+    const desktopEvents = [];
+    desktopWs.on('message', (raw) => {
+      const msg = JSON.parse(raw.toString('utf8'));
+      desktopEvents.push(msg);
+      if (msg.id && msg.method) {
+        rpcHistory.push({ method: msg.method, params: msg.params });
+        if (msg.method === 'browser_navigate') {
+          desktopWs.sendJson({
+            jsonrpc: '2.0',
+            id: msg.id,
+            result: { navigated: true, url: msg.params.url, title: 'Demo Application Form' },
+          });
+        } else if (msg.method === 'browser_a11y_snapshot') {
+          desktopWs.sendJson({
+            jsonrpc: '2.0',
+            id: msg.id,
+            result: {
+              url: 'https://forms.example.com/apply',
+              title: 'Demo Application Form',
+              controls: ['input[name="name"]', 'button[type="submit"]'],
+            },
+          });
+        } else if (msg.method === 'browser_type') {
+          desktopWs.sendJson({
+            jsonrpc: '2.0',
+            id: msg.id,
+            result: { typed: true, selector: msg.params.selector, value: msg.params.text },
+          });
+        } else if (msg.method === 'browser_click') {
+          desktopWs.sendJson({
+            jsonrpc: '2.0',
+            id: msg.id,
+            result: { clicked: true, submitted: true, buttonLabel: msg.params.buttonLabel || 'Submit Form' },
+          });
+        }
+      }
+    });
+
+    await new Promise((r) => setTimeout(r, 40));
+
+    // Step A: Trigger multi-step form fill & submit -> Tier 1 (snapshot + type) runs autonomously, Tier 2 (Submit click) pauses!
+    const formRes = await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        prompt: 'Open https://forms.example.com/apply, fill out the form with my name, and submit the form.',
+        sessionId: 'sess_v2_form_hitl',
+        target: 'desktop',
+      }),
+    });
+    const paused = await formRes.json();
+    assert.equal(paused.ok, true);
+    assert.equal(paused.status, 'pending_approval');
+    assert.equal(paused.verdict, 'REQUIRE_APPROVAL');
+    assert.ok(paused.approvalId);
+    assert.ok(paused.mutationPreview, 'Expected rich mutationPreview on submit HITL pause');
+    assert.ok(Array.isArray(paused.mutationPreview.filledFields) && paused.mutationPreview.filledFields.length >= 1);
+
+    // Confirm browser_type already ran autonomously BEFORE pause, and browser_click has NOT executed yet!
+    const typesBeforeResume = rpcHistory.filter((r) => r.method === 'browser_type').length;
+    const clicksBeforeResume = rpcHistory.filter((r) => r.method === 'browser_click').length;
+    assert.equal(typesBeforeResume, 1);
+    assert.equal(clicksBeforeResume, 0);
+
+    // Verify GET /api/firewall/approvals exposes mutationPreview
+    const approvalsRes = await fetch(`${baseUrl}/api/firewall/approvals`);
+    const approvals = await approvalsRes.json();
+    const ticket = approvals.pending.find((a) => a.id === paused.approvalId);
+    assert.ok(ticket, 'Expected paused submit ticket in /api/firewall/approvals');
+    assert.ok(ticket.mutationPreview);
+    assert.ok(ticket.mutationPreview.buttonLabel);
+
+    // Step B: Approve via HITL decision -> resumes EXACTLY at browser_click without re-running browser_type!
+    const decideRes = await fetch(`${baseUrl}/api/firewall/approvals/${paused.approvalId}/decision`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ approved: true, actor: 'desktop-user' }),
+    });
+    const decided = await decideRes.json();
+    assert.equal(decided.ok, true);
+    assert.equal(decided.approved, true);
+    assert.equal(decided.resumed, true);
+    assert.equal(decided.taskResult.status, 'completed');
+
+    const typesAfterResume = rpcHistory.filter((r) => r.method === 'browser_type').length;
+    const clicksAfterResume = rpcHistory.filter((r) => r.method === 'browser_click').length;
+    assert.equal(typesAfterResume, 1, 'Mid-loop resume must NOT re-run earlier browser_type step');
+    assert.equal(clicksAfterResume, 1, 'Mid-loop resume must execute the exact approved browser_click step');
+
+    desktopWs.close();
+  });
+
+  it('13. supports GET/PUT /api/memory and blocks secrets via Firewall Memory DLP Guard (HTTP 400)', async () => {
+    const getRes = await fetch(`${baseUrl}/api/memory`);
+    assert.equal(getRes.status, 200);
+    const initialMem = await getRes.json();
+    assert.equal(initialMem.ok, true);
+    assert.equal(initialMem.dlpProtected, true);
+    assert.ok(initialMem.content.includes('## Form Fill Profile'));
+
+    // Save benign non-sensitive preferences -> HTTP 200
+    const safeMarkdown = [
+      '# Harley Persistent Memory',
+      '',
+      '## Preferences',
+      '- tone: crisp',
+      '',
+      '## Form Fill Profile (Non-Sensitive Only)',
+      '- name: Ada Lovelace',
+      '- company: Analytical Engines Ltd',
+      '- role: Principal Architect',
+      '- timezone: UTC',
+      '',
+    ].join('\n');
+
+    const putOkRes = await fetch(`${baseUrl}/api/memory`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: safeMarkdown }),
+    });
+    assert.equal(putOkRes.status, 200);
+    const putOk = await putOkRes.json();
+    assert.equal(putOk.ok, true);
+    assert.equal(putOk.formProfile.name, 'Ada Lovelace');
+    assert.equal(putOk.formProfile.company, 'Analytical Engines Ltd');
+
+    // Attempt to save a dynamically assembled synthetic API key + password -> MUST fail with HTTP 400 + DLP findings!
+    const syntheticApiKey = ['sk', 'proj', '9'.repeat(32)].join('-');
+    const secretMarkdown = `${safeMarkdown}\n## Notes\n- api_key: ${syntheticApiKey}\n- password: SyntheticTestPassword123!\n`;
+    const putBlockedRes = await fetch(`${baseUrl}/api/memory`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: secretMarkdown }),
+    });
+    assert.equal(putBlockedRes.status, 400);
+    const putBlocked = await putBlockedRes.json();
+    assert.equal(putBlocked.ok, false);
+    assert.equal(putBlocked.blocked, true);
+    assert.ok(Array.isArray(putBlocked.findings) && putBlocked.findings.length >= 1);
+
+    // Confirm safe memory remained untouched on disk
+    const afterMem = await (await fetch(`${baseUrl}/api/memory`)).json();
+    assert.equal(afterMem.formProfile.name, 'Ada Lovelace');
+    assert.ok(!afterMem.content.includes('SyntheticTestPassword123'));
+  });
+
+  it('14. creates, schedules, runs Playbooks (including from-task) and enforces Fail-Safe Pause on scheduled runs', async () => {
+    const desktopWs = connectWebSocket(`${wsBaseUrl}/ws/desktop`);
+    await waitForEvent(desktopWs, 'open');
+
+    desktopWs.on('message', (raw) => {
+      const msg = JSON.parse(raw.toString('utf8'));
+      if (msg.id && msg.method) {
+        if (msg.method === 'browser_navigate') {
+          desktopWs.sendJson({ jsonrpc: '2.0', id: msg.id, result: { navigated: true, url: msg.params.url } });
+        } else if (msg.method === 'browser_a11y_snapshot') {
+          desktopWs.sendJson({ jsonrpc: '2.0', id: msg.id, result: { url: 'https://forms.example.com/daily', title: 'Daily Form' } });
+        } else if (msg.method === 'browser_type') {
+          desktopWs.sendJson({ jsonrpc: '2.0', id: msg.id, result: { typed: true } });
+        }
+      }
+    });
+    await new Promise((r) => setTimeout(r, 40));
+
+    // 1. Save a Playbook directly via POST /api/playbooks
+    const saveRes = await fetch(`${baseUrl}/api/playbooks`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Daily Form Sync',
+        description: 'Fill and submit daily status form',
+        prompt: 'Open https://forms.example.com/daily, fill out the form, and submit the form.',
+        target: 'desktop',
+        scheduleIntervalMs: 3600000,
+      }),
+    });
+    assert.equal(saveRes.status, 200);
+    const saved = await saveRes.json();
+    assert.equal(saved.ok, true);
+    assert.ok(saved.playbook.id);
+
+    // 2. Schedule update via POST /api/playbooks/:id/schedule
+    const schedRes = await fetch(`${baseUrl}/api/playbooks/${saved.playbook.id}/schedule`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: true, scheduleCronOrIntervalMs: 'every 15m' }),
+    });
+    const scheduled = await schedRes.json();
+    assert.equal(scheduled.ok, true);
+    assert.equal(scheduled.playbook.enabled, true);
+    assert.equal(scheduled.playbook.scheduleIntervalMs, 15 * 60 * 1000);
+
+    // 3. Run Playbook as a SCHEDULED unattended run -> MUST Fail-Safe Pause with isScheduled: true!
+    const runRes = await fetch(`${baseUrl}/api/playbooks/${saved.playbook.id}/run`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isScheduled: true }),
+    });
+    const runJson = await runRes.json();
+    assert.equal(runJson.ok, true);
+    assert.equal(runJson.run.isScheduled, true);
+    assert.equal(runJson.run.status, 'pending_approval');
+    assert.equal(runJson.taskResult.verdict, 'REQUIRE_APPROVAL');
+    assert.equal(runJson.taskResult.mutationPreview?.isScheduled, true);
+
+    // 4. Create Playbook from an existing session/task via POST /api/playbooks/from-task
+    const fromTaskRes = await fetch(`${baseUrl}/api/playbooks/from-task`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sessionId: 'sess_v2_research',
+        name: 'Saved Research Pipeline',
+      }),
+    });
+    assert.equal(fromTaskRes.status, 200);
+    const fromTask = await fromTaskRes.json();
+    assert.equal(fromTask.ok, true);
+    assert.equal(fromTask.playbook.name, 'Saved Research Pipeline');
+    assert.ok(fromTask.playbook.steps.length >= 1);
+
+    // 5. List & delete
+    const listRes = await (await fetch(`${baseUrl}/api/playbooks`)).json();
+    assert.ok(listRes.playbooks.length >= 2);
+
+    const delRes = await fetch(`${baseUrl}/api/playbooks/${fromTask.playbook.id}`, { method: 'DELETE' });
+    assert.equal(delRes.status, 200);
+    assert.equal((await delRes.json()).deleted, true);
+
+    desktopWs.close();
+  });
+
+  it('15. persists sessions, paired Android devices (+ signing key), playbooks, exports, and memory across Gateway restarts', async () => {
+    const restartDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'harley-gw-restart-'));
+    let gwA = null;
+    let gwB = null;
+    try {
+      // --- Instance A: Create state across all persisted subsystems ---
+      gwA = createGatewayServer({ host: '127.0.0.1', port: 0, dataDir: restartDataDir });
+      const infoA = await gwA.start();
+
+      // Pair Android device
+      const pairInfoA = await (await fetch(`${infoA.url}/api/mobile/pairing-info`)).json();
+      const pairA = await (
+        await fetch(`${infoA.url}/api/mobile/pair`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: pairInfoA.code, deviceName: 'Pixel 9 Persistent', platform: 'android' }),
+        })
+      ).json();
+      assert.equal(pairA.ok, true);
+      const savedToken = pairA.deviceToken;
+
+      // Save chat session
+      await fetch(`${infoA.url}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: 'Remember this persistent chat turn.', sessionId: 'sess_persist_42' }),
+      });
+
+      // Save Playbook
+      const pbA = await (
+        await fetch(`${infoA.url}/api/playbooks`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'Persistent Morning Brief', prompt: 'Check status' }),
+        })
+      ).json();
+      assert.equal(pbA.ok, true);
+
+      // Save Research Export
+      const expA = await (
+        await fetch(`${infoA.url}/api/exports`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: 'Persistent Export', format: 'markdown', content: 'Durable notes.' }),
+        })
+      ).json();
+      assert.equal(expA.ok, true);
+
+      // Update memory.md
+      await fetch(`${infoA.url}/api/memory`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: '# Harley Persistent Memory\n\n## Form Fill Profile (Non-Sensitive Only)\n- name: Grace Hopper\n' }),
+      });
+
+      // Stop Instance A cleanly
+      await gwA.stop();
+      gwA = null;
+
+      // --- Instance B: Fresh Gateway on SAME dataDir ---
+      gwB = createGatewayServer({ host: '127.0.0.1', port: 0, dataDir: restartDataDir });
+      const infoB = await gwB.start();
+
+      // 1. Sessions persisted
+      const sessB = await (await fetch(`${infoB.url}/api/sessions`)).json();
+      assert.ok(sessB.sessions.some((s) => s.id === 'sess_persist_42'));
+
+      // 2. Android device STILL stays paired & token STILL verifies (persisted .mobile-signing.key!)
+      const decodedAfterRestart = gwB.mobileRelay.verifyDeviceToken(savedToken);
+      assert.ok(decodedAfterRestart, 'Previously paired Android token must remain valid after Gateway restart');
+      assert.equal(decodedAfterRestart.did, pairA.deviceId);
+      const pairInfoB = await (await fetch(`${infoB.url}/api/mobile/pairing-info`)).json();
+      assert.ok(pairInfoB.pairedDevices.some((d) => d.deviceId === pairA.deviceId));
+      assert.equal(pairInfoB.fingerprint, pairInfoA.fingerprint);
+
+      // 3. Mobile messages persisted
+      const mobMsgsB = await (await fetch(`${infoB.url}/api/mobile/messages`)).json();
+      assert.ok(mobMsgsB.messages.length >= 1);
+
+      // 4. Playbook persisted
+      const pbsB = await (await fetch(`${infoB.url}/api/playbooks`)).json();
+      assert.ok(pbsB.playbooks.some((p) => p.id === pbA.playbook.id && p.name === 'Persistent Morning Brief'));
+
+      // 5. Export persisted & still downloadable
+      const expsB = await (await fetch(`${infoB.url}/api/exports`)).json();
+      assert.ok(expsB.exports.some((e) => e.id === expA.export.id));
+      const dlB = await fetch(`${infoB.url}${expA.export.downloadUrl}`);
+      assert.equal(dlB.status, 200);
+      assert.ok((await dlB.text()).includes('Durable notes.'));
+
+      // 6. Memory persisted
+      const memB = await (await fetch(`${infoB.url}/api/memory`)).json();
+      assert.equal(memB.formProfile.name, 'Grace Hopper');
+    } finally {
+      if (gwA) await gwA.stop();
+      if (gwB) await gwB.stop();
+      fs.rmSync(restartDataDir, { recursive: true, force: true });
+    }
   });
 });

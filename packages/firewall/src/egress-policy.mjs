@@ -12,6 +12,8 @@
  * Zero third-party dependencies (Node 23 ESM).
  */
 
+import { detectBip39SeedPhrase } from './red-lines.mjs';
+
 const DEFAULT_SENSITIVE_DOMAIN_PATTERNS = [
   // Banking & payments
   { pattern: /(?:^|\.)(?:chase|bankofamerica|wellsfargo|citibank|citi|capitalone|usbank|pnc|td|hsbc|barclays|santander|schwab|fidelity|vanguard|etrade|robinhood|amex|americanexpress|discover|paypal|venmo|wise|revolut|stripe|mercury|brex|plaid)\.com$/i, category: 'banking_finance' },
@@ -401,6 +403,132 @@ export function scanDlpSecrets(text) {
  */
 export function redactSecrets(text) {
   return scanDlpSecrets(text).redactedText;
+}
+
+const MEMORY_EXTRA_SECRET_RULES = [
+  {
+    ruleId: 'MEM-DLP-GROQ-KEY',
+    category: 'api_key',
+    severity: 'critical',
+    score: 95,
+    pattern: /\bgsk_[A-Za-z0-9]{20,}\b/g,
+    detail: 'Groq API key detected in memory write',
+  },
+  {
+    ruleId: 'MEM-DLP-HF-TOKEN',
+    category: 'api_key',
+    severity: 'critical',
+    score: 95,
+    pattern: /\bhf_[A-Za-z0-9]{20,}\b/g,
+    detail: 'Hugging Face access token detected in memory write',
+  },
+  {
+    ruleId: 'MEM-DLP-PASSWORD-LINE',
+    category: 'plaintext_password',
+    severity: 'critical',
+    score: 95,
+    pattern: /(?:^|[\n\r])[ \t]*(?:[-*+]\s+)?(?:\*\*|__)?(?:password|passwd|passphrase|pwd|login\s+password|account\s+password)(?:\*\*|__)?[ \t]*[:=][ \t]*(?!\[REDACTED)(?!none\b)(?!n\/a\b)(?!<)([^\n\r]{2,})/gi,
+    detail: 'Explicit plaintext password line detected in memory write',
+  },
+  {
+    ruleId: 'MEM-DLP-SSN-LINE',
+    category: 'pii_ssn',
+    severity: 'critical',
+    score: 95,
+    pattern: /(?:^|[\n\r])[ \t]*(?:[-*+]\s+)?(?:\*\*|__)?(?:ssn|social\s+security(?:\s+number)?)(?:\*\*|__)?[ \t]*[:=][ \t]*(?!\[REDACTED)(?!none\b)(?!n\/a\b)(?!<)([^\n\r]{2,})|\b\d{3}-\d{2}-\d{4}\b/gi,
+    detail: 'Social Security Number (SSN) detected in memory write',
+  },
+  {
+    ruleId: 'MEM-DLP-CVV-LINE',
+    category: 'pci_cvv',
+    severity: 'critical',
+    score: 95,
+    pattern: /(?:^|[\n\r])[ \t]*(?:[-*+]\s+)?(?:\*\*|__)?(?:cvv|cvc|card\s+security\s+code|security\s+code|card\s+pin)(?:\*\*|__)?[ \t]*[:=][ \t]*(?!\[REDACTED)(?!none\b)(?!n\/a\b)(?!<)(\d{3,4})\b/gi,
+    detail: 'Payment card CVV/CVC/PIN detected in memory write',
+  },
+  {
+    ruleId: 'MEM-DLP-SECRET-ASSIGN',
+    category: 'secret_assignment',
+    severity: 'high',
+    score: 85,
+    pattern: /(?:^|[\n\r])[ \t]*(?:[-*+]\s+)?(?:\*\*|__)?(?:api[_ -]?key|secret[_ -]?key|access[_ -]?token|auth[_ -]?token|private[_ -]?key|client[_ -]?secret)(?:\*\*|__)?[ \t]*[:=][ \t]*(?!\[REDACTED)(?!none\b)(?!n\/a\b)(?!<)([^\s\n\r]{6,})/gi,
+    detail: 'Explicit API key / secret assignment line detected in memory write',
+  },
+];
+
+/**
+ * Memory DLP Guard (`scanMemoryWrite`):
+ * Scans candidate `.harley-data/memory.md` content for API keys, JWTs, PEM private keys,
+ * Luhn credit cards, BIP-39 seed phrases, or explicit `password:` / `ssn:` / `cvv:` lines.
+ *
+ * Returns `{ allowed: false, blocked: true, riskScore, findings, redactedText }` whenever
+ * sensitive data is detected so secrets can NEVER be persisted in plaintext memory.
+ *
+ * @param {string} markdownContent
+ * @returns {{ allowed: boolean, blocked: boolean, riskScore: number, findings: Array<object>, redactedText: string }}
+ */
+export function scanMemoryWrite(markdownContent) {
+  const str = typeof markdownContent === 'string'
+    ? markdownContent
+    : (markdownContent == null ? '' : String(markdownContent));
+
+  if (!str) {
+    return { allowed: true, blocked: false, riskScore: 0, findings: [], redactedText: '' };
+  }
+
+  const dlp = scanDlpSecrets(str);
+  const findings = [...dlp.findings];
+  let redacted = dlp.redactedText;
+  let maxScore = dlp.riskScore;
+
+  // Extra memory-specific credential / PII line checks
+  for (const rule of MEMORY_EXTRA_SECRET_RULES) {
+    rule.pattern.lastIndex = 0;
+    const matches = str.match(rule.pattern);
+    if (matches && matches.length > 0) {
+      maxScore = Math.max(maxScore, rule.score);
+      findings.push({
+        ruleId: rule.ruleId,
+        category: rule.category,
+        severity: rule.severity,
+        score: rule.score,
+        count: matches.length,
+        matchPreview: '[REDACTED]',
+        detail: rule.detail,
+      });
+      rule.pattern.lastIndex = 0;
+      redacted = redacted.replace(rule.pattern, (full) => {
+        const leadingNewline = full.startsWith('\n') ? '\n' : full.startsWith('\r') ? '\r' : '';
+        return `${leadingNewline}[REDACTED_${rule.ruleId}]`;
+      });
+    }
+  }
+
+  // BIP-39 mnemonic seed phrase check
+  const seedPhrase = detectBip39SeedPhrase(str);
+  if (seedPhrase) {
+    maxScore = Math.max(maxScore, 95);
+    findings.push({
+      ruleId: 'MEM-DLP-BIP39-SEED',
+      category: 'crypto_seed_phrase',
+      severity: 'critical',
+      score: 95,
+      count: 1,
+      matchPreview: '[REDACTED_BIP39_SEED_PHRASE]',
+      detail: 'BIP-39 cryptocurrency recovery seed phrase detected in memory write',
+    });
+    const seedPattern = new RegExp(seedPhrase.split(/\s+/).join('\\s+'), 'gi');
+    redacted = redacted.replace(seedPattern, '[REDACTED_BIP39_SEED_PHRASE]');
+  }
+
+  const allowed = findings.length === 0;
+  return {
+    allowed,
+    blocked: !allowed,
+    riskScore: Math.min(100, maxScore),
+    findings,
+    redactedText: redacted,
+  };
 }
 
 /**

@@ -1,255 +1,323 @@
-# Harley Platform — Engineering Build Brief
+# AgentHarley v2.0 — Engineering Build Brief
 
-> **Architecture:** OpenClaw-Inspired Local-First Desktop AI Agent Platform  
-> **Runtime:** Node.js 23 ESM (zero third-party runtime dependencies across core packages)  
-> **Verification Status:** 52/52 unit & E2E tests passing · 5/5 SHA-256 skill baseline checks passing · 18 cross-component contract findings resolved
+> **Version:** `2.0.0` (Upgraded from `1.0.0`)  
+> **Architecture:** OpenClaw-Inspired Local-First Autonomous Desktop AI Agent Platform  
+> **Runtime:** Node.js 23 ESM (`--experimental-sqlite` with automatic atomic JSONL fallback · zero third-party runtime dependencies across core packages)  
+> **Verification Status:** 78/78 unit & E2E tests passing (28 suites) · 6/6 SHA-256 skill baseline checks passing · 10/10 v2.0 cross-surface contract findings resolved · 0 secret/hygiene findings
 
 ---
 
 ## 1. Build Summary & Actions Taken
 
-This build delivers **Harley** end-to-end as a local-first, security-hardened AI agent platform unified under a **Charcoal & Molten Amber** visual system (`#0C0D10` / `#121419` / `#1A1D24` + `#F59E0B` / `#FBBF24` / `#D97706`) with custom Robot-with-Claw-Hands branding.
+**AgentHarley v2.0** upgrades the v1.0 local-first AI agent platform from a single-round, in-memory prototype into a **durable, multi-step autonomous web agent** unified under the **Charcoal & Molten Amber** visual system (`#0C0D10` / `#121419` / `#1A1D24` + `#F59E0B` / `#FBBF24` / `#D97706`).
 
-Harley connects six cooperating subsystems around a loopback-first Gateway (`127.0.0.1:4789`):
-1. A **Desktop App & Built-In Multi-Tab Browser** (`desktop-app/`) runnable both as a hardened Electron shell and instantly via Node 23 browser preview (`npm run desktop`).
-2. A **Core Gateway, Skill Registry & ReAct Agent Orchestrator** (`packages/gateway/`, `skills/`) serving unified HTTP/REST, SSE, and RFC 6455 WebSocket channels (`/ws/desktop`, `/ws/bridge`, `/ws/mobile`).
-3. A **5-Layer Agent Firewall & HITL Approval Engine** (`packages/firewall/`) guarding every prompt, DOM snapshot, tool call, egress URL, outbound secret, and skill file with a tamper-evident SHA-256 hash-chained audit ledger.
-4. A **Unified Frontier, Subscription & Free Model Hub** (`packages/models/`) pairing an AES-256-GCM encrypted key vault with task-aware failover routing across frontier APIs, local CLI subscription bridges, free cloud tiers, Ollama/LM Studio, and an offline `harley-local-core` fallback.
-5. An **Authenticated Chrome Manifest V3 Extension Bridge** (`chrome-extension/`) exposing scoped, per-tab browser automation with compact accessibility (`a11y`) snapshots, an active amber HUD pill, banking/auth auto-pause, and an emergency kill switch.
-6. An **Android Kotlin/Jetpack Compose App & Mobile PWA Companion** (`android-app/`, `mobile-web/`) supporting 6-digit pairing, HMAC-SHA256 request signing, voice-note command ingestion, real-time WebSocket + SSE push notifications, and inline **Approve / Deny** Firewall actions.
+### v1.0 → v2.0 Upgrade Delta
 
-### Concrete Actions Taken
+| Capability | AgentHarley v1.0 | AgentHarley v2.0 |
+|---|---|---|
+| **Autonomous ReAct Loop** | 1-round demo execution (`maxSteps: 5`, single-turn break) | True multi-turn native tool-calling loop up to **18 steps** with live `agent.step_progress` streaming |
+| **Form & Action Safety** | Prompt/URL checks + manual approval for sensitive portals | **Smart Two-Tier Autonomy**: autonomous read/navigation/search/filling, automatic HITL pause with DLP-redacted `mutationPreview` (`buttonLabel`, `domain`, `filledFields`) before `Submit`/`Send`/`Post`/`Pay`/`Delete` + exact mid-loop resume |
+| **Browser Tools (Chrome + Electron)** | 11 basic tools (`browser_type` not SPA-safe) | **17 React/Vue/Angular SPA-safe & multi-tab tools** (`browser_select_option`, `browser_press_key`, `browser_wait_for`, `browser_open_tab`, `browser_close_tab`, `browser_extract_table`) + `research_export` |
+| **Persistence & Memory** | Ephemeral in-memory state (wiped on restart) | **Hybrid SQLite WAL** (`.harley-data/harley.db`, `0o600`) with transparent atomic JSONL fallback (`harley-store.json`) + editable **DLP-protected `.harley-data/memory.md`** + persistent Android HMAC pairing |
+| **Automations & Exports** | One-off ad-hoc prompts | **Saveable Playbooks** (1-click from any run), zero-dep **Interval/Cron Scheduler** with **Fail-Safe Pause + Mobile Push**, and downloadable **Markdown / CSV / JSON Research Exports** |
+| **Skills & Desktop/Mobile UX** | 5 verified skills · 6 Desktop workspaces | **6/6 SHA-256 verified skills** (`playbook-automator`) · **8 Desktop workspaces** (`v2.0 Changelog`, Playbooks, Memory & Exports) · Mobile PWA **Quick Playbooks** & form-fill HITL preview cards |
+
+Harley v2.0 connects **seven cooperating processes** around its loopback-first Gateway (`127.0.0.1:4789`):
+1. **Desktop App, Built-In Multi-Tab Browser & v2.0 Workspaces** (`desktop-app/`)
+2. **Core Gateway, Skill Registry & 18-Step Autonomous ReAct Orchestrator** (`packages/gateway/`, `skills/`)
+3. **5-Layer Agent Firewall, Smart Two-Tier Mutation Gate & Memory DLP** (`packages/firewall/`)
+4. **Unified Multi-Turn Model Router & Encrypted Vault** (`packages/models/`)
+5. **Authenticated Chrome MV3 Extension Bridge — 17 SPA-Safe Tools** (`chrome-extension/`, `bridge-hub.mjs`)
+6. **Android APK & Mobile PWA Voice-to-Push & Form-Submit HITL Channel** (`android-app/`, `mobile-web/`, `mobile-relay.mjs`)
+7. **Hybrid SQLite WAL / JSONL Persistence, DLP Memory & Playbook Scheduler** (`packages/storage/`, `playbook-scheduler.mjs`)
+
+### Concrete Actions Taken (v2.0 Upgrade & Core Platform)
 
 | Action | File / Module | Purpose |
 |---|---|---|
-| Created | `bestpractices.md`, `security.md`, `skills.md`, `README.md`, `package.json`, `.gitignore` | Established OpenClaw-aligned operational best practices, 5-layer Firewall specification, `SKILL.md` format & catalog, monorepo workspaces, and `audit:security` verification script. |
-| Created | `packages/shared/src/{index,protocol,crypto-utils,skills-parser,theme,ws-minimal}.mjs` | Built zero-dependency JSON-RPC 2.0 protocol builders/validators, AES-256-GCM/HMAC-SHA256/hash-chain crypto helpers, YAML frontmatter & scope validator, Charcoal/Amber theme tokens, and RFC 6455 WebSocket server/client (up to 16 MiB, masking, 16/64-bit lengths, fragmented frames). |
-| Created | `packages/firewall/src/{firewall-engine,prompt-guard,red-lines,egress-policy,supply-chain,audit-ledger}.mjs` & `test/firewall.test.mjs` | Implemented the 5-layer defense-in-depth Firewall, HITL approval queue, policy presets (`strict`, `balanced`, `audit-only`), SHA-256 hash-chained audit ledger, and unit test suite. |
-| Created | `packages/models/src/{catalog,vault,providers,subscription-bridge,router}.mjs` & `test/models.test.mjs` | Built catalog for Frontier APIs, CLI subscription bridges (`claude`, `codex`, `gemini`, `gh`), Free/Local models (`groq`, `openrouter :free`, `ollama`, `lmstudio`, `harley-local-core`), AES-256-GCM encrypted vault, STT adapters, and failover `ModelRouter`. |
-| Created | `packages/gateway/src/{server,bridge-hub,mobile-relay,skill-registry,agent-orchestrator,index}.mjs` & `test/gateway.test.mjs` | Built unified HTTP/WS/SSE Gateway (`127.0.0.1:4789`), JSON-RPC Bridge Hub, Mobile Voice/Push Relay, SHA-256 verified Skill Registry, autonomous ReAct Orchestrator, and gateway integration tests. |
-| Created | `skills/{chrome-bridge-navigator,builtin-browser-ops,research-extractor,mobile-voice-messenger,firewall-guardian}/SKILL.md` & `skills/hashes.json` | Authored 5 least-privilege OpenClaw-format built-in skills and pinned their SHA-256 baseline digests for supply-chain verification. |
-| Created | `chrome-extension/{manifest.json,background.js,content.js,popup.html,popup.css,popup.js,icons/*,README.md}` | Built loadable Chrome MV3 Extension Bridge with 4 modular tool packs, per-tab opt-in (`allowedTabIds`), compact a11y snapshots, Shadow DOM amber activity pill, sensitive-site guard, and emergency pause kill switch. |
-| Created | `desktop-app/{main.js,preload.js,launch-web.mjs,package.json}` & `desktop-app/renderer/{index.html,styles.css,app.js,browser-engine.js,components.js}` | Built Electron shell (`contextIsolation`, `sandbox`, `persist:harley-browser`), standalone Node 23 web launcher, and 6-workspace Charcoal & Amber Desktop Studio with integrated multi-tab Built-In Browser. |
-| Created | `android-app/` (Gradle Kotlin DSL, `MainActivity.kt`, `HarleyApiClient.kt`, `HarleyModels.kt`, `VoiceRecorderManager.kt`, `HarleyPushService.kt`, `FirewallActionReceiver.kt`, Compose screens, `build-apk.sh`, `ci/build-android-apk.yml`) | Built native Android Companion project with AAC voice recording, persistent WebSocket foreground push service, inline Approve/Deny notification actions, QR/6-digit pairing, and local/CI APK build scripts. |
-| Created | `mobile-web/{index.html,manifest.webmanifest,sw.js,mobile.css,mobile.js,harley-icon.svg}` | Built instant installable Mobile Companion PWA served at `/mobile` with `MediaRecorder` voice capture, live amber waveform, WebSocket + SSE push inbox, and HITL approval cards. |
-| Created | `assets/{harley-logo.svg,harley-icon-128.svg,harley-logo.png,harley-logo-512.png,harley-icon-128.png,harley-icon-48.png,harley-icon-16.png}` | Produced vector SVG and multi-resolution PNG Robot-with-Claw-Hands brand icons shared by Desktop, Extension, and Mobile surfaces. |
-| Created | `tests/e2e-security.test.mjs` | Implemented full cross-component E2E, red-team Firewall battery, Extension Bridge WS lifecycle, Built-In Browser WS, Mobile Voice-to-Push, and static route verification suite. |
+| Modified | `package.json`, `packages/shared/package.json`, `packages/shared/src/protocol.mjs` | Bumped monorepo & `@harley/shared` to `2.0.0`, enabled `--experimental-sqlite` in `start`/`desktop`/`test`, added 7 v2.0 tool schemas (`browser_select_option`, `browser_press_key`, `browser_wait_for`, `browser_open_tab`, `browser_close_tab`, `browser_extract_table`, `research_export`), 6 new `DESKTOP_EVENTS`, `MUTATION_INTENT_KEYWORDS`, `createPlaybookSchema()`, and `validatePlaybook()`. |
+| Created | `packages/storage/{package.json,src/index.mjs,src/sqlite-store.mjs,src/memory-store.mjs,test/storage.test.mjs}` | Built zero-dependency `@harley/storage` (`HarleyStorage` with `node:sqlite` WAL `0o600` + transparent atomic `.tmp`+`renameSync` JSONL fallback across 6 tables, plus `MemoryStore` for `.harley-data/memory.md` with DLP write blocking and safe `parseFormProfile`). |
+| Created / Modified | `packages/firewall/src/{mutation-guard,egress-policy,firewall-engine,red-lines,index}.mjs` & `test/firewall.test.mjs` | Added Layer 3b Smart Two-Tier Autonomy `evaluateMutationGate()` (`L3B-MUTATION-SUBMIT-01`, DLP-redacted `mutationPreview`), Scheduled Playbook Fail-Safe Pause (`[PlaybookFailSafe]`), and `scanMemoryWrite()` (blocking API keys, JWTs, PEMs, Luhn cards, BIP-39 seeds, `password:`/`ssn:`/`cvv:`). |
+| Modified | `packages/models/src/{providers,router,index}.mjs` & `test/models.test.mjs` | Upgraded OpenAI, Anthropic (`tool_use`/`tool_result`), and Gemini (`functionCall`/`functionResponse`) adapters for native multi-turn tool histories, plus deterministic multi-step `invokeHarleyLocalCore` for offline form-fill/HITL and research/export workflows. |
+| Created / Modified | `packages/gateway/src/{playbook-scheduler,agent-orchestrator,server,mobile-relay,bridge-hub,index}.mjs` & `test/gateway.test.mjs` | Wired `@harley/storage` + persistent `.mobile-signing.key`, upgraded `AgentOrchestrator` to an 18-step multi-turn ReAct loop with mid-loop HITL pause/resume & `research_export`, created `PlaybookScheduler`, and exposed `/api/memory`, `/api/playbooks*`, `/api/exports*`, and enriched `/api/status` & `/api/firewall/approvals`. |
+| Modified | `chrome-extension/{manifest.json,background.js,content.js,popup.html,popup.css,popup.js,README.md}` | Upgraded to v2.0 with React/Vue/Angular native-setter `browser_type`, `recentFilledFields` + submit-intent inspection, 4 new content tools + `browser_open_tab`/`browser_close_tab` (17 tools across 4 packs), `HARLEY v2` HUD pill, and clean popup container framing. |
+| Modified | `desktop-app/{package.json,main.js,preload.js,launch-web.mjs}` & `desktop-app/renderer/{index.html,styles.css,app.js,browser-engine.js,components.js}` | Upgraded to v2.0 with safe Electron `<webview>` DOM injection IPC, 17-tool `HarleyBrowserEngine` + interactive `harley://sandbox` form & table, `v2.0` header/Changelog modal, 18-step live timeline, Two-Tier HITL preview cards, and 2 new workspaces (**Playbooks & Scheduler**, **Memory & Exports**). |
+| Created / Modified | `skills/playbook-automator/SKILL.md`, `skills/hashes.json`, `skills.md` | Added 6th least-privilege OpenClaw skill (`playbook-automator`), updated SHA-256 baseline digests (`6/6 PASS`), and documented all v2.0 browser & export tools. |
+| Modified | `mobile-web/{index.html,mobile.css,mobile.js,manifest.webmanifest,sw.js}`, `android-app/app/{build.gradle.kts,src/main/res/values/strings.xml}`, `README.md` | Added v2.0 header badge, Quick Playbooks 1-tap strip, rich `mutationPreview` filled-field approval cards, `harley-mobile-v2` SW cache, Android `versionName = "2.0.0"` (`versionCode = 2`), and prominent v1.0 → v2.0 upgrade table in `README.md`. |
+| Created / Modified | `tests/e2e-v2.test.mjs`, `tests/e2e-security.test.mjs` | Added 7 live v2.0 E2E suites (18-step ReAct + mid-loop HITL resume, exports, playbooks + scheduled Fail-Safe Pause, restart durability, Memory DLP, 17 tools) and updated v1 regression suite for 6/6 verified skills. |
 
 ---
 
 ## 2. Process-by-Process Breakdown
 
-### Process 1: Desktop App & Built-In Multi-Tab Browser (`desktop-app/`)
+### Process 1: Desktop App, Built-In Multi-Tab Browser & v2.0 Workspaces (`desktop-app/`)
 
-- **Role:** Provides the operator's primary command studio across 6 workspaces (Command Center + Built-In Browser, Agent Firewall Shield, Model Hub, Chrome Extension Bridge & Skills, Android Voice & Push Channel, and Governance Docs Viewer) while hosting a sandboxed browser pane that Harley can drive directly.
-- **Inputs & Triggers:** Launched via `npm run desktop` (`desktop-app/launch-web.mjs`) or `npm run electron` (`desktop-app/main.js`). Accepts user chat prompts, toolbar navigation clicks, policy/model/skill UI mutations, and live JSON-RPC browser commands arriving from the Gateway over `/ws/desktop`.
+- **Role:** Serves as the operator's primary **AgentHarley v2.0 Studio** across **8 workspaces** (Command Center + Built-In Browser, **Playbooks & Scheduler**, **Memory & Exports**, Agent Firewall Shield, Model Hub, Chrome Extension Bridge & Skills, Android Voice & Push Channel, and Governance Docs Viewer) with clear v1.0 → v2.0 upgrade identity (`v2.0` badge + re-openable Changelog modal + live Storage backend pill).
+- **Inputs & Triggers:** Launched via `npm run desktop` (`node --experimental-sqlite desktop-app/launch-web.mjs`) or `npm run electron` (`desktop-app/main.js`). Accepts user prompts, Playbook/Memory/Export UI actions, HITL approval decisions, and JSON-RPC commands arriving over `/ws/desktop`.
 - **Step-by-Step Mechanics:**
-  1. Boots or attaches to the local Harley Gateway (`http://127.0.0.1:4789`), preventing duplicate `start()` calls if the server is already listening.
-  2. In Electron mode, enforces `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, strict CSP, and isolates built-in browser tabs inside `<webview partition="persist:harley-browser">` while blocking dangerous schemes (`javascript:`, `file://`). In web preview mode, `browser-engine.js` manages sandboxed multi-tab `<iframe>` viewports with a built-in Start Page and safe Reader/A11y fallback.
-  3. Opens a persistent WebSocket to `/ws/desktop` to stream live `agent.step`, `agent.tool_call`, `firewall.approval_required`, `mobile.voice_note`, and `bridge.updated` events into the UI.
-  4. When receiving a `desktop.browser.command` JSON-RPC frame from the Gateway, `browser-engine.js` activates the glowing amber "Harley Active" overlay pill, executes the requested navigation/snapshot/DOM operation in the active built-in tab, and returns a JSON-RPC result over `/ws/desktop`.
-- **Outputs & Handoffs:** Submits REST calls (`/api/chat`, `/api/firewall/*`, `/api/models/*`, `/api/skills/*`, `/api/bridge/*`, `/api/mobile/*`, `/docs/*`) and returns Built-In Browser JSON-RPC results to **Process 2 (Core Gateway)**.
+  1. Boots or attaches idempotently to the local Harley Gateway (`127.0.0.1:4789`) and hydrates `/api/status` (`version: '2.0.0'`, `persistenceBackend`, counts), `/api/playbooks`, `/api/memory`, and `/api/exports`.
+  2. In Electron mode, enforces `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, strict CSP, and exposes a strictly validated `harley:execute-in-browser-view` IPC bridge (`preload.js`) scoped exclusively to guest `<webview partition="persist:harley-browser">` tabs on safe URLs. In web preview mode, `browser-engine.js` drives all **17 v2.0 tools** against an enhanced `harley://sandbox` DOM featuring an interactive multi-field form, `<select>` dropdown, Submit button, and 4-row comparison research table.
+  3. Streams `agent.step_progress` into a live **18-Step Execution Timeline** inside chat messages, offers 1-click **Save as Playbook** and **Export (.md / .csv / .json)** buttons on completed tasks, and renders rich **Two-Tier HITL Confirmation Cards** (`mutationPreview` button label, domain, `SCHEDULED RUN` badge, and `filledFields` key/value table) in both Command Center and Firewall Shield.
+  4. Provides the **Playbooks & Scheduler** workspace (create, run, interval/cron schedule with Fail-Safe Pause badge, run history) and **Memory & Exports** workspace (live `.harley-data/memory.md` editor with real-time Firewall DLP rejection banners + downloadable exports drawer).
+- **Outputs & Handoffs:** Dispatches REST calls (`/api/chat`, `/api/playbooks*`, `/api/memory`, `/api/exports*`, `/api/firewall/*`, `/api/models/*`, `/api/skills/*`, `/api/bridge/*`, `/api/mobile/*`) and Built-In Browser JSON-RPC results to **Process 2 (Core Gateway)**.
 
 ```mermaid
 flowchart TD
-    A["Launch Desktop (Electron or Web)"] --> B["Connect Gateway (/ws/desktop)"]
-    B --> C{"Event Source"}
-    C -->|"User Prompt or UI Action"| D["Dispatch Gateway REST API"]
-    C -->|"Gateway Telemetry Event"| E["Update Console, Shield & Feed"]
-    C -->|"Browser RPC Command"| F["Show Amber Active Pill"]
+    A["Launch Desktop v2.0 (Electron / Web)"] --> B["Connect Gateway (/ws/desktop)"]
+    B --> C{"Event or User Action"}
+    C -->|"Chat / Playbook / Memory"| D["Call Gateway REST APIs"]
+    C -->|"WS Telemetry (step/hitl/export)"| E["Update 18-Step Timeline, HITL & Views"]
+    C -->|"Browser RPC (17 v2.0 Tools)"| F["Show HARLEY v2 Active Pill"]
     F --> G{"Runtime Host"}
-    G -->|"Electron"| H["Execute in persist:harley-browser"]
-    G -->|"Web Preview"| I["Execute in Sandboxed Tab Viewport"]
-    H --> J["Return JSON-RPC Result"]
+    G -->|"Electron"| H["Safe webview IPC executeInBrowserView"]
+    G -->|"Web Preview"| I["Run in harley://sandbox DOM"]
+    H --> J["Return JSON-RPC + Submit Metadata"]
     I --> J
 ```
 
 ---
 
-### Process 2: Core Gateway, Skill Engine & Agent Orchestrator (`packages/gateway/`, `skills/`)
+### Process 2: Core Gateway, Skill Engine & 18-Step Autonomous ReAct Orchestrator (`packages/gateway/`, `skills/`)
 
-- **Role:** Acts as Harley's central local-first nervous system—terminating HTTP/REST, SSE, static assets, and all three WebSocket channels (`/ws/desktop`, `/ws/bridge`, `/ws/mobile`), verifying loaded skills, and driving the autonomous ReAct tool-calling loop.
-- **Inputs & Triggers:** Triggered by Desktop Chat (`POST /api/chat`), Android/PWA Voice Notes (`POST /api/mobile/voice-note`), Extension/Desktop WebSocket messages, or administrative REST endpoints.
+- **Role:** Terminates all HTTP/REST, SSE, static assets, and RFC 6455 WebSocket channels (`/ws/desktop`, `/ws/bridge`, `/ws/mobile`), verifies all 6 OpenClaw skills, and executes multi-turn autonomous browser/research workflows with mid-loop HITL pause and exact-step resume.
+- **Inputs & Triggers:** Triggered by Desktop Chat (`POST /api/chat`), Android/PWA Voice Notes (`POST /api/mobile/voice-note`), Playbook runs (`PlaybookScheduler.runPlaybook()`), Approval resolutions (`POST /api/firewall/approvals/:id/decision`), and admin REST routes.
 - **Step-by-Step Mechanics:**
-  1. `server.mjs` binds `127.0.0.1:4789` (configurable via `HARLEY_HOST`/`HARLEY_PORT`), validates path-traversal boundaries on static routes (`/`, `/mobile`, `/assets/*`, `/docs/:docName`), and attaches `MinimalWebSocketServer` from `@harley/shared`.
-  2. `skill-registry.mjs` scans `skills/*/SKILL.md`, parses YAML frontmatter and capability scopes via `parseSkillFile()`, rejects wildcard scopes, and verifies every file's SHA-256 digest against `skills/hashes.json` through the Firewall's supply-chain guard.
-  3. `agent-orchestrator.mjs` submits every incoming task to **Process 3 (Agent Firewall)** before planning. If `BLOCK`, it halts immediately; if `REQUIRE_APPROVAL`, it queues a HITL card and pauses.
-  4. For allowed tasks, the orchestrator builds active skill instructions + browser tool definitions, queries **Process 4 (Model Router)** for the next plan/tool call, evaluates every proposed tool call through **Process 3**, dispatches browser actions to either **Process 5 (Chrome Extension Bridge)** or **Process 1 (Built-In Browser)**, sanitizes every returned DOM/a11y snapshot through Layer 1B of **Process 3**, and broadcasts step telemetry to Desktop + Push updates to **Process 6 (Mobile Relay)**.
-- **Outputs & Handoffs:** Produces structured chat responses, live `/ws/desktop` telemetry frames, JSON-RPC browser commands, and persisted mobile push notifications.
+  1. `server.mjs` binds `127.0.0.1:4789`, wires `HarleyStorage`, `MemoryStore`, `FirewallEngine`, `ModelRouter`, `SkillRegistry`, `BridgeHub`, `MobileRelay`, `AgentOrchestrator`, and `PlaybookScheduler`, and exposes all v2.0 routes (`/api/memory`, `/api/playbooks*`, `/api/exports*`, enriched `/api/status` & `/api/firewall/approvals`).
+  2. `skill-registry.mjs` parses all **6** `skills/*/SKILL.md` files (including `playbook-automator`), rejects wildcard scopes, and verifies SHA-256 digests against `skills/hashes.json`.
+  3. `agent-orchestrator.mjs` injects compact non-sensitive preferences and `formProfile` from **Process 7 (`MemoryStore`)** into the system prompt, scans the incoming prompt via **Process 3 (Firewall)**, and runs up to **`maxSteps: 18`** genuine multi-turn iterations maintaining `assistant` (`toolCalls`) + `role: 'tool'` sanitized observations.
+  4. On each step, the orchestrator streams `agent.step_progress` over `/ws/desktop`, tracks non-sensitive filled form fields across turns, evaluates every tool call through **Process 3**, dispatches browser tools to **Process 5 (Chrome Bridge)** or **Process 1 (Built-In Browser)**, or handles `research_export` locally (writing `.md`/`.csv`/`.json` to `.harley-data/exports/`, saving to **Process 7**, and emitting `export.created`).
+  5. When **Process 3** returns `REQUIRE_APPROVAL` mid-loop (e.g., before clicking `Submit Form`), the orchestrator snapshots the exact conversation state, pending tool call, and `mutationPreview` in `pausedTasks` and pushes alerts to Desktop and Mobile. Upon approval (`approved: true`), `handleApprovalDecision()` resumes at that **exact paused tool** with `approvedBypassId` and completes the remaining steps without replaying prior turns.
+- **Outputs & Handoffs:** Persists sessions/exports via **Process 7**, streams live telemetry to **Process 1**, dispatches browser RPC to **Process 5 / Process 1**, and pushes notifications to **Process 6**.
 
 ```mermaid
 flowchart TD
-    A["Incoming Task (Chat or Voice)"] --> B["Load Verified Skills (SHA-256)"]
+    A["Task Trigger (Chat / Voice / Playbook)"] --> B["Inject memory.md Profile & 6 Skills"]
     B --> C["Firewall Input Scan"]
-    C -->|"BLOCK"| D["Abort & Broadcast Alert"]
-    C -->|"REQUIRE_APPROVAL"| E["Queue HITL & Notify Clients"]
-    C -->|"ALLOW or SANITIZE"| F["Query ModelRouter for Plan"]
-    F --> G{"Tool Call Requested?"}
-    G -->|"Yes"| H["Firewall Tool & Egress Check"]
-    H -->|"Allowed"| I["Dispatch Bridge or Built-In Browser"]
-    I --> J["Sanitize Untrusted DOM Output"]
-    J --> F
-    G -->|"No"| K["Emit Final Answer (Desktop + Mobile)"]
+    C -->|"BLOCK"| Z["Abort & Broadcast Threat Alert"]
+    C -->|"ALLOW / SANITIZE"| D["Multi-Turn Loop (Up to 18 Steps)"]
+    D --> E["Query ModelRouter (Full Tool History)"]
+    E --> F{"Tool Call Proposed?"}
+    F -->|"No"| K["Persist Session & Emit Final Reply"]
+    F -->|"Yes"| G["Firewall L1-L4 + Two-Tier Mutation Gate"]
+    G -->|"REQUIRE_APPROVAL"| H["Snapshot Mid-Loop State & Push HITL"]
+    H -->|"User Approves"| I["Resume Exact Tool (approvedBypassId)"]
+    G -->|"ALLOW"| I
+    I --> J["Execute Browser Tool or research_export"]
+    J --> L["Sanitize Observation & Append role=tool"]
+    L --> D
 ```
 
 ---
 
-### Process 3: 5-Layer Agent Firewall & HITL Approval Engine (`packages/firewall/`)
+### Process 3: 5-Layer Agent Firewall, Smart Two-Tier Mutation Gate & Memory DLP (`packages/firewall/`)
 
-- **Role:** Enforces Harley's defense-in-depth security policy (`security.md`) as a deterministic gatekeeper on every user prompt, scraped DOM/a11y payload, outbound tool call, skill manifest, and approval resolution.
-- **Inputs & Triggers:** Invoked synchronously/asynchronously by `AgentOrchestrator`, `BridgeHub`, `MobileRelay`, `SkillRegistry`, and the live Desktop Threat Tester (`POST /api/firewall/scan`) via `evaluateAction({ source, type, content, targetUrl, toolName, args, skillId, ... })`.
+- **Role:** Deterministic defense-in-depth policy engine guarding prompts, indirect DOM snapshots, tool actions, form submissions, scheduled playbook runs, persistent memory writes, egress URLs, and skills, backed by a tamper-evident SHA-256 hash-chained audit ledger.
+- **Inputs & Triggers:** Invoked via `firewall.evaluateAction(action)` by `AgentOrchestrator`, `BridgeHub`, `MobileRelay`, `SkillRegistry`, and Desktop Threat Tester (`POST /api/firewall/scan`), and via `firewall.scanMemoryWrite(markdown)` on `PUT /api/memory`.
 - **Step-by-Step Mechanics:**
-  1. **Layer 1 (`prompt-guard.mjs`):** Scans inputs and untrusted DOM/a11y snapshots (`type: 'dom' | 'a11y' | 'dom_snapshot' | 'a11y_snapshot'`) for instruction overrides, chat-template role spoofing, hidden zero-width/BiDi Unicode, HTML comment injections, and base64/hex payloads; outputs `riskScore` and `sanitizedContent`.
-  2. **Layer 2 (`red-lines.mjs`):** Enforces non-negotiable hard-stop `BLOCK` rules for destructive shell commands (`rm -rf /`, `mkfs`, fork bombs), credential theft (`~/.ssh`, `/etc/shadow`, `.env`, vault/keychain dumps, seed phrases), persistence hijacking, and dangerous schemes (`javascript:`, `file://`, `data:text/html`).
-  3. **Layer 3 (`egress-policy.mjs`):** Checks domain allowlists/denylists, detects sensitive banking/auth/password-manager portals (escalating to `REQUIRE_APPROVAL` + auto-pause), blocks SSRF targets (`169.254.169.254`, RFC1918, untrusted loopback probing), and scans outbound text/args with DLP regexes + Luhn validation to prevent API key/PII exfiltration.
-  4. **Layer 4 (`supply-chain.mjs`):** Validates `SKILL.md` SHA-256 baselines, rejects wildcard capability scopes, and enforces sliding-window per-tool rate limits + runaway loop circuit breaking.
-  5. **Layer 5 (`audit-ledger.mjs` & `firewall-engine.mjs`):** Appends every decision to a SHA-256 hash-chained audit ledger (`prevHash | index | timestamp | canonicalJson(payload)`), manages pending HITL approvals (`createApproval`, `resolveApproval`), and emits real-time events to Gateway listeners.
-- **Outputs & Handoffs:** Returns `{ verdict: 'ALLOW' | 'SANITIZE' | 'REQUIRE_APPROVAL' | 'BLOCK', riskScore, reasons, findings, sanitizedContent, approvalId }` to **Process 2**, and triggers Desktop + Mobile alert pushes on blocks or pending approvals.
+  1. **Layer 1 (`prompt-guard.mjs`):** Detects direct prompt injections and strips indirect DOM/a11y injection payloads (hidden zero-width/BiDi Unicode, HTML comments, role spoofing, encoded payloads).
+  2. **Layer 2 (`red-lines.mjs`):** Hard-stops (`BLOCK`) destructive shell commands (`rm -rf /`, `mkfs`, fork bombs), credential theft (`~/.ssh`, `.env`, keychain, BIP-39 seed phrases), persistence hijacking, and dangerous schemes (`javascript:`, `file://`, `data:text/html`).
+  3. **Layer 3 (`egress-policy.mjs`) & Layer 3b (`mutation-guard.mjs` — NEW v2.0):**
+     - Enforces domain allowlists/denylists, SSRF blocking (`169.254.169.254`, RFC1918), outbound DLP redaction, and sensitive banking/auth portal approval gates.
+     - **Smart Two-Tier Autonomy (`evaluateMutationGate`):** Allows read-only/navigation/search/non-submit form-filling tools autonomously (`ALLOW`), while intercepting state-mutating clicks (`isStateMutating: true`, `button[type="submit"]`, or labels matching `MUTATION_INTENT_KEYWORDS`: `submit`, `send`, `post`, `publish`, `confirm`, `pay`, `purchase`, `checkout`, `delete`, `remove`, `transfer`, `authorize`, `approve`, `place order`, `wire`) and `Enter`-on-filled-form presses with `REQUIRE_APPROVAL` (`L3B-MUTATION-SUBMIT-01`, `riskScore: 65`).
+     - Attaches a DLP-redacted `mutationPreview` (`{ buttonLabel, targetUrl, domain, filledFields, isScheduled, summary }`) to both the evaluation result and the HITL approval ticket.
+     - **Scheduled Run Fail-Safe Pause:** Any state-mutating action or sensitive portal during an unattended run (`isScheduled: true` or `source: 'playbook_scheduler'`) pauses automatically with `[PlaybookFailSafe]`.
+  4. **Memory DLP Guard (`scanMemoryWrite` — NEW v2.0):** Scans candidate `.harley-data/memory.md` content for API keys, JWTs, PEM private keys, Luhn credit cards, BIP-39 seed phrases, and `password:`/`ssn:`/`cvv:` lines, blocking writes before they reach disk and recording an audit entry.
+  5. **Layer 4 (`supply-chain.mjs`) & Layer 5 (`audit-ledger.mjs`):** Validates SHA-256 skill digests, blocks wildcard scopes, enforces rate/loop limits, appends every verdict to the SHA-256 hash chain, and manages approval tickets.
+- **Outputs & Handoffs:** Returns `{ verdict, riskScore, ruleId, reasons, findings, sanitizedContent, approvalId, mutationPreview }` to **Process 2**, DLP block verdicts to **Process 7 (`MemoryStore`)**, and real-time approval/threat alerts to **Process 1** and **Process 6**.
 
 ```mermaid
 flowchart TD
-    A["Action Payload (Prompt, DOM, Tool)"] --> B["L1: Prompt & Indirect DOM Guard"]
-    B --> C["L2: Behavioral Red Lines"]
-    C -->|"Red Line Hit"| Z["BLOCK (Hard Stop)"]
-    C -->|"Clear"| D["L3: Egress, SSRF & Outbound DLP"]
-    D --> E["L4: Supply-Chain, Scope & Loop Guard"]
-    E --> F["Synthesize Policy Verdict"]
-    F --> G["L5: Append SHA-256 Hash-Chained Audit"]
-    G --> H{"Final Verdict"}
-    H -->|"ALLOW / SANITIZE"| I["Proceed With Sanitized Payload"]
-    H -->|"REQUIRE_APPROVAL"| J["Pause & Push HITL Approval"]
-    H -->|"BLOCK"| Z
+    A["Action or Memory Write Request"] --> B{"Request Type"}
+    B -->|"memory.md Write"| M["scanMemoryWrite (Keys, Cards, Seeds, Passwords)"]
+    M -->|"Secret Found"| Z["BLOCK Write & Log Audit"]
+    M -->|"Clean"| OK["Allow Atomic 0o600 Save"]
+    B -->|"Prompt / DOM / Tool"| C["L1 Prompt & DOM + L2 Red Lines"]
+    C -->|"Red Line Hit"| Z
+    C -->|"Clear"| D["L3 Egress/SSRF/DLP + L3b Mutation Gate"]
+    D --> E["L4 Supply-Chain & Loop Guard"]
+    E --> F["L5 Append SHA-256 Hash-Chained Audit"]
+    F --> G{"Final Verdict"}
+    G -->|"ALLOW / SANITIZE"| H["Proceed Autonomously"]
+    G -->|"REQUIRE_APPROVAL"| I["Attach mutationPreview & Push HITL"]
+    G -->|"BLOCK"| Z
 ```
 
 ---
 
-### Process 4: Unified Frontier, Subscription & Free Model Router (`packages/models/`)
+### Process 4: Unified Multi-Turn Model Router & Encrypted Vault (`packages/models/`)
 
-- **Role:** Abstracts every frontier LLM API, existing user CLI subscription, free cloud tier, local inference server, and audio transcription backend behind one failover-capable routing engine with encrypted credential storage.
-- **Inputs & Triggers:** Called by `AgentOrchestrator` (`generate()`), `MobileRelay` (`transcribeAudio()`), and Desktop Model Hub routes (`GET /api/models`, `POST /api/models/config`, `POST /api/models/test`, `POST /api/models/route`, `GET /api/models/discover`).
+- **Role:** Provides unified, failover-resilient LLM inference (with true multi-turn native tool-calling across providers) and audio transcription backed by an AES-256-GCM encrypted key vault.
+- **Inputs & Triggers:** Called by `AgentOrchestrator` (`complete()`/`generate()` with full multi-turn `messages` + 18 tool schemas), `MobileRelay` (`transcribeAudio()`), and Desktop Model Hub routes (`/api/models*`).
 - **Step-by-Step Mechanics:**
-  1. `vault.mjs` loads and persists API keys encrypted at rest with **AES-256-GCM** (scrypt KDF + random salt/IV) in `.harley-data/vault.enc`, with automatic fallback to standard environment variables (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, etc.).
-  2. `catalog.mjs` registers Frontier APIs (OpenAI, Anthropic, Gemini, xAI, DeepSeek, Mistral, Perplexity), CLI Subscription Bridges (`claude-cli`, `codex-cli`, `gemini-cli`, `github-copilot`), and Free/Local options (Gemini Free, Groq Free + `whisper-large-v3-turbo`, OpenRouter `:free`, GitHub Models Free, Cerebras Free, Hugging Face Free, Ollama, LM Studio, and `harley-local-core`).
-  3. `subscription-bridge.mjs` and `providers.mjs` probe installed local CLIs and loopback servers (`127.0.0.1:11434`, `127.0.0.1:1234`) on discovery requests without storing raw browser cookies.
-  4. `router.mjs` resolves an ordered failover chain for the requested task mode (`reasoning`, `fast`, `coding`, `vision`, `audio`, `free-only`, `privacy-local`), executes the primary adapter via native `fetch` or safe CLI spawn, and seamlessly falls back through configured providers down to deterministic `harley-local-core` if rate-limited or offline.
-- **Outputs & Handoffs:** Returns structured assistant responses, tool-call plans, or STT voice transcripts plus `modelUsed` metadata to **Process 2 (Core Gateway)** and **Process 6 (Mobile Relay)**.
+  1. `vault.mjs` encrypts/decrypts provider API keys at rest in `.harley-data/vault.enc` using AES-256-GCM (scrypt KDF + random salt/IV), falling back to environment variables.
+  2. `router.mjs` normalizes multi-turn conversation histories (`normalizeConversationMessages()`) so `assistant` tool calls (`toolCalls` / `tool_calls`) and `role: 'tool'` observations (`toolCallId`, `name`, `content`) map cleanly to every backend:
+     - **OpenAI-compatible (`formatMessagesForOpenAI`):** native `assistant.tool_calls` + `role: 'tool'` (`tool_call_id`).
+     - **Anthropic Messages API (`formatMessagesForAnthropic`):** `assistant` `tool_use` content blocks + merged `user` `tool_result` blocks (`tool_use_id`).
+     - **Google Gemini API (`formatMessagesForGemini`):** `model` `functionCall` parts + merged `user` `functionResponse` parts.
+  3. Resolves task-mode failover chains (`reasoning`, `fast`, `coding`, `vision`, `audio`, `free-only`, `privacy-local`) across Frontier APIs, CLI Subscription Bridges (`claude`, `codex`, `gemini`, `gh`), Free Cloud Tiers (Groq, Gemini Free, OpenRouter `:free`, GitHub Models, Cerebras, Hugging Face), and Local Ollama/LM Studio.
+  4. **Upgraded `invokeHarleyLocalCore` Fallback:** Inspects prior `role: 'tool'` observations to run deterministic multi-step sequences offline (form-fill: `browser_a11y_snapshot` → `browser_type` → `browser_click` with `isStateMutating: true` & `filledFields` → summary; research/export: `browser_a11y_snapshot` → `browser_extract_table`/`browser_extract_links` → `research_export` → cited Markdown summary).
+- **Outputs & Handoffs:** Returns normalized `{ text, toolCalls, modelUsed, provider }` or STT transcripts to **Process 2** and **Process 6**.
 
 ```mermaid
 flowchart TD
-    A["Inference or Audio Request"] --> B["Resolve Task Mode & Model Override"]
+    A["Multi-Turn Conversation & Tools"] --> B["Normalize toolCalls & role=tool History"]
     B --> C["Load Keys From AES-256-GCM Vault"]
-    C --> D["Build Ordered Failover Chain"]
-    D --> E["Invoke Primary Provider or CLI Bridge"]
-    E --> F{"Response Valid?"}
-    F -->|"Yes"| G["Return Text, Tool Calls & Model ID"]
-    F -->|"Rate Limit or Error"| H{"More Providers in Chain?"}
-    H -->|"Yes"| I["Advance to Next Free or Local Tier"]
-    I --> E
-    H -->|"No"| J["Run harley-local-core Fallback"]
-    J --> G
+    C --> D["Build Ordered Mode Failover Chain"]
+    D --> E{"Provider Adapter"}
+    E -->|"OpenAI / Free / Local"| F["Serialize tool_calls + role=tool"]
+    E -->|"Anthropic"| G["Serialize tool_use + tool_result"]
+    E -->|"Gemini"| H["Serialize functionCall + functionResponse"]
+    F --> I{"Valid Response?"}
+    G --> I
+    H --> I
+    I -->|"Yes"| J["Return Assistant Reply / Next Tool Calls"]
+    I -->|"Error / 429 / Offline"| K["Cascade Chain or Run Multi-Step Local Core"]
+    K --> J
 ```
 
 ---
 
-### Process 5: Authenticated Chrome MV3 Extension Bridge (`chrome-extension/`, `bridge-hub.mjs`)
+### Process 5: Authenticated Chrome MV3 Extension Bridge — 17 SPA-Safe Tools (`chrome-extension/`, `bridge-hub.mjs`)
 
-- **Role:** Safely bridges the user's real Google Chrome browser into Harley as modular JSON-RPC 2.0 tool packs while enforcing explicit per-tab authorization, sensitive-site blocking, and instant human reclaim.
-- **Inputs & Triggers:** Connects outbound from Chrome's MV3 service worker (`background.js`) to `ws://127.0.0.1:4789/ws/bridge?token=<pairingToken>`, handles user toggles in `popup.js`, and responds to JSON-RPC tool requests dispatched by `BridgeHub`.
+- **Role:** Exposes the user's real Google Chrome browser to Harley as **17 modular, per-tab-scoped JSON-RPC 2.0 tools** with React/Vue/Angular-safe form automation, submit-intent metadata detection, banking/auth protection, and an instant human pause switch.
+- **Inputs & Triggers:** Connects outbound from MV3 `background.js` (`v2.0.0`) to `ws://127.0.0.1:4789/ws/bridge?token=<pairingToken>`, responds to popup controls (`popup.js`), and executes JSON-RPC tool calls forwarded by `BridgeHub`.
 - **Step-by-Step Mechanics:**
-  1. On WebSocket upgrade, `BridgeHub` validates the pairing token in constant time (`constantTimeEqual`), rejects invalid tokens with HTTP 401, and replies with `bridge.welcome` carrying `clientId`.
-  2. `background.js` registers its 4 modular tool packs (`Navigator`, `A11y Vision`, `DOM Action`, `Research Clipper`) via `bridge.register`, maintains heartbeats (`bridge.heartbeat` + Chrome `alarms` keepalive), and syncs explicitly opted-in tab IDs (`allowedTabIds`) via `bridge.tab_scope_update`.
-  3. Before any browser tool call leaves the Gateway, `BridgeHub` verifies the target tab is authorized, ensures the bridge is not paused, and evaluates the call through **Process 3 (Agent Firewall)**.
-  4. Inside Chrome, `background.js` double-checks `allowedTabIds`, refuses restricted schemes (`chrome://`, `chrome-extension://`) and banking/password-manager domains unless confirmed, injects `content.js` on demand to render the isolated Shadow DOM **Charcoal & Amber "HARLEY ACTIVE"** pill (with one-click Pause), executes the scoped DOM action or builds a compact `[ref=eN]` a11y tree snapshot (stripping hidden nodes, zero-width chars, and password values), and returns the JSON-RPC response.
-- **Outputs & Handoffs:** Returns structured a11y snapshots, extracted text/links/metadata, screenshots, or `RPC_ERRORS` (`TAB_NOT_ALLOWED`, `BRIDGE_PAUSED`, `FIREWALL_BLOCKED`) back to **Process 2 (`BridgeHub` -> `AgentOrchestrator`)**, where returned DOM data is re-sanitized by **Process 3**.
+  1. `BridgeHub` authenticates the pairing token in constant time (`constantTimeEqual`), sends `bridge.welcome`, and tracks registered tool packs and `allowedTabIds`.
+  2. `background.js` registers all **17 v2.0 tools** across 4 modular packs: **Navigator (5)** (`navigate`, `list_tabs`, `switch_tab`, `open_tab`, `close_tab`), **A11y Vision (3)** (`a11y_snapshot`, `screenshot`, `wait_for`), **DOM Action (6)** (`click`, `type`, `select_option`, `press_key`, `scroll`, `extract_text`), and **Research Clipper (3)** (`extract_links`, `page_metadata`, `extract_table`).
+  3. `browser_open_tab` permits only safe `http(s)://` URLs (blocking restricted/sensitive domains + post-redirect checks) and auto-scopes newly opened safe tabs into `allowedTabIds`; `browser_close_tab` refuses closing any tab outside `allowedTabIds`.
+  4. Inside authorized tabs, `content.js` renders the Shadow DOM **`HARLEY v2 · <action>`** amber HUD pill, executes React/Vue/Angular-safe `browser_type` (using native prototype `value` setters + `_valueTracker` sync + `input`/`change`/`blur` events while hard-blocking password/OTP/payment fields), tracks non-sensitive `recentFilledFields`, inspects clicks/Enter presses for submit intent (`{ isStateMutating, buttonLabel, filledFields }`), and supports `browser_select_option`, `browser_press_key`, `browser_wait_for` (`MutationObserver` + polling), and sanitized `browser_extract_table`.
+- **Outputs & Handoffs:** Returns structured a11y snapshots, sanitized tables/text/links, screenshots, and submit-intent metadata back to **Process 2 (`BridgeHub` → `AgentOrchestrator`)**, where observations are re-sanitized by **Process 3**.
 
 ```mermaid
 flowchart TD
-    A["Chrome MV3 Service Worker"] --> B["Auth Connect (/ws/bridge?token=...)"]
-    B -->|"Invalid Token"| C["Reject HTTP 401"]
-    B -->|"Valid Token"| D["Register Tool Packs & Allowed Tabs"]
-    D --> E["Receive JSON-RPC Tool Call"]
-    E --> F{"Paused or Tab Unscoped?"}
-    F -->|"Yes"| G["Return RPC Error (Paused/Blocked)"]
-    F -->|"No"| H{"Restricted or Sensitive URL?"}
-    H -->|"Yes"| G
-    H -->|"No"| I["Inject content.js & Show Amber Pill"]
-    I --> J["Run Scoped Action or A11y Snapshot"]
-    J --> K["Return JSON-RPC Result to Gateway"]
+    A["Chrome MV3 Service Worker (v2.0)"] --> B["Auth Connect (/ws/bridge?token=...)"]
+    B -->|"Invalid"| Z["HTTP 401 Reject"]
+    B -->|"Valid"| C["Register 17 Tools (4 Packs) & Tab Scope"]
+    C --> D["Receive JSON-RPC 2.0 Tool Call"]
+    D --> E{"Paused, Unscoped, or Sensitive?"}
+    E -->|"Yes"| F["Return RPC Error (Blocked/Paused)"]
+    E -->|"No"| G{"Tab Lifecycle or DOM Tool?"}
+    G -->|"open_tab / close_tab"| H["Enforce Safe http(s) & allowedTabIds"]
+    G -->|"DOM / SPA / Table Tool"| I["Show HARLEY v2 Pill & Run content.js"]
+    I --> J["Attach Submit-Intent & Filled Fields Meta"]
+    H --> K["Return JSON-RPC Result to Gateway"]
+    J --> K
 ```
 
 ---
 
-### Process 6: Android APK & Mobile PWA Voice-to-Push Channel (`android-app/`, `mobile-web/`, `mobile-relay.mjs`)
+### Process 6: Android APK & Mobile PWA Voice-to-Push & Form-Submit HITL Channel (`android-app/`, `mobile-web/`, `mobile-relay.mjs`)
 
-- **Role:** Turns the user's phone into a low-latency remote voice console, real-time push notification receiver, and pocket Firewall approval controller over LAN or Tailscale without requiring paid cloud push keys.
-- **Inputs & Triggers:** Initiated via 6-digit pairing (`POST /api/mobile/pair`), voice-note recording (`POST /api/mobile/voice-note` as JSON base64 or multipart audio), persistent WebSocket (`/ws/mobile`) or SSE (`/api/mobile/events`) subscriptions, and inline notification **Approve / Deny** taps (`POST /api/firewall/approvals/:id/decision`).
+- **Role:** Provides remote voice control, **1-tap Quick Playbooks**, real-time push alerts, and rich **Two-Tier Form-Submit HITL confirmation cards** over LAN/Tailscale with persistent pairing across Gateway restarts.
+- **Inputs & Triggers:** 6-digit/QR pairing (`POST /api/mobile/pair`), voice-note uploads (`POST /api/mobile/voice-note`), 1-tap Playbook triggers (`POST /api/playbooks/:id/run`), `/ws/mobile` & SSE `/api/mobile/events` streams, and Approve/Deny actions (`POST /api/firewall/approvals/:id/decision`).
 - **Step-by-Step Mechanics:**
-  1. Desktop displays a CSPRNG 6-digit pairing code and QR payload; the Android app (`PairingScreen.kt` + `HarleyApiClient.kt`) or Mobile PWA (`mobile.js`) exchanges the code for a signed device Bearer token + HMAC-SHA256 secret.
-  2. On Android (`VoiceRecorderManager.kt`) or Mobile PWA (`MediaRecorder`), the user holds the pulsing amber mic orb to record audio (rendering a live waveform) and uploads it with Bearer + HMAC headers (`X-Harley-Timestamp`, `X-Harley-Signature`) to `mobile-relay.mjs`.
-  3. `mobile-relay.mjs` persists audio safely under `.harley-data/voice-notes/`, invokes `ModelRouter.transcribeAudio()` (Groq Whisper Free -> OpenAI Whisper -> Gemini -> local fallback), runs the transcript through **Process 3 (Firewall)**, and hands the sanitized command to **Process 2 (`AgentOrchestrator`)**.
-  4. As the agent starts, progresses, requests HITL approval, or finishes, `mobile-relay.mjs` records each push event in message history (`GET /api/mobile/messages` for offline catch-up) and fans it out over `/ws/mobile` and named SSE `event: push` frames.
-  5. On Android, `HarleyPushService.kt` (persistent Foreground Service) raises high-priority `NotificationManager` alerts—with inline **Approve / Deny** actions routed through `FirewallActionReceiver.kt`—while the PWA's `sw.js` & `mobile.js` display native Notification API alerts and glowing amber toast cards.
-- **Outputs & Handoffs:** Delivers voice transcripts into **Process 2**, HITL Approve/Deny decisions into **Process 3**, and real-time status/completion pushes back to the user's phone and Desktop feed.
+  1. `mobile-relay.mjs` persists its HMAC-SHA256 signing secret in `.harley-data/.mobile-signing.key` (`0o600`) and persists `paired_devices` & `mobile_messages` in **Process 7 (`HarleyStorage`)** so paired Android/PWA devices stay authenticated across Gateway restarts while 6-digit pairing codes continue rotating cleanly.
+  2. Voice notes are saved under `.harley-data/voice-notes/`, transcribed via **Process 4 (`ModelRouter.transcribeAudio`)**, screened by **Process 3 (Firewall)**, and dispatched to **Process 2 (`AgentOrchestrator`)**.
+  3. The v2.0 Mobile PWA (`mobile-web/`, SW cache `harley-mobile-v2`) adds a **Quick Playbooks** horizontal strip in the Voice Console (`GET /api/playbooks` + `POST /api/playbooks/:id/run`) with `AUTO` badges for interval & cron schedules, and upgrades the **Approvals** tab to display `mutationPreview` above Approve/Deny buttons: target `buttonLabel` pill, `domain`, `SCHEDULED RUN` badge when `isScheduled`, and a structured `filledFields` key-value table.
+  4. Native Android (`android-app/`, bumped to `versionName = "2.0.0"`, `versionCode = 2`) maintains its foreground `HarleyPushService.kt` + `FirewallActionReceiver.kt` for inline shade approvals.
+- **Outputs & Handoffs:** Feeds voice transcripts and Playbook runs to **Process 2**, sends HITL Approve/Deny decisions to **Process 3 / Process 2** (triggering mid-loop resume), and persists message history via **Process 7**.
 
 ```mermaid
 flowchart TD
-    A["Phone Pairs (6-Digit Code / QR)"] --> B["Store Bearer Token & HMAC Secret"]
-    B --> C["Record Voice Note (AAC / WebM)"]
-    C --> D["Upload to POST /api/mobile/voice-note"]
-    D --> E["Save File & Run ModelRouter STT"]
-    E --> F["Scan Transcript via Firewall"]
-    F --> G["Submit Task to AgentOrchestrator"]
-    G --> H["Fan Out Push (/ws/mobile + SSE)"]
-    H --> I["Render Android Notification or PWA Toast"]
-    I -->|"Approval Alert"| J["Tap Inline Approve or Deny"]
+    A["Phone Paired (Persistent .mobile-signing.key)"] --> B{"Mobile Action"}
+    B -->|"Hold Amber Mic Orb"| C["POST /api/mobile/voice-note (HMAC)"]
+    B -->|"Tap Quick Playbook"| D["POST /api/playbooks/:id/run"]
+    C --> E["STT (Process 4) & Firewall Scan"]
+    E --> F["Dispatch AgentOrchestrator"]
+    D --> F
+    F --> G["Persist & Push (/ws/mobile + SSE)"]
+    G --> H{"Approval Required?"}
+    H -->|"Yes"| I["Render mutationPreview + filledFields Card"]
+    I --> J["Tap Approve or Deny"]
     J --> K["POST /api/firewall/approvals/:id/decision"]
+    H -->|"No"| L["Show Completion Push Toast"]
+```
+
+---
+
+### Process 7: Hybrid SQLite WAL / JSONL Persistence, DLP Memory & Playbook Scheduler (`packages/storage/`, `playbook-scheduler.mjs`) — *NEW in v2.0*
+
+- **Role:** Provides zero-dependency durable local storage across restarts, human-editable DLP-protected persistent memory (`.harley-data/memory.md`), structured Research Export persistence, and a lightweight fail-safe Playbook scheduler.
+- **Inputs & Triggers:** Initialized on Gateway startup via `createStorage({ dataDir })`, `createMemoryStore({ dataDir })`, and `new PlaybookScheduler({ storage, orchestrator, bridgeHub })`. Triggered by session saves, mobile pairing/messages, `GET/PUT /api/memory`, `GET/POST/DELETE /api/playbooks*`, `research_export` / `POST /api/exports`, and periodic scheduler ticks.
+- **Step-by-Step Mechanics:**
+  1. **Hybrid Storage (`packages/storage/src/sqlite-store.mjs`):** Uses top-level dynamic `await import('node:sqlite')` to open `.harley-data/harley.db` with `DatabaseSync` (`PRAGMA journal_mode = WAL`, `synchronous = NORMAL`, `0o600` file perms) across 6 indexed tables: `sessions`, `paired_devices`, `mobile_messages`, `playbooks`, `playbook_runs`, and `research_exports`. If launched without `--experimental-sqlite`, it transparently falls back to an atomic JSON file store (`.harley-data/harley-store.json` written via `.tmp` + `renameSync` at `0o600`) with the **exact same synchronous API** and reports `backend: 'sqlite' | 'jsonl'`.
+  2. **DLP-Protected Memory (`packages/storage/src/memory-store.mjs`):** Auto-creates `.harley-data/memory.md` (`0o600`) with 4 structured sections (`Preferences`, `Form Fill Profile (Non-Sensitive Only)`, `Research Defaults`, `Notes`). `readMemory()` parses sections and extracts a sanitized `formProfile` map (refusing sensitive field names even if edited manually). `writeMemory(content, { dlpGuard })` invokes `firewall.scanMemoryWrite(content)` first—**blocking disk writes** with `{ ok: false, blocked: true, findings }` if any secret/API key/card/password is found, otherwise persisting atomically at `0o600`.
+  3. **Playbook Scheduler (`packages/gateway/src/playbook-scheduler.mjs`):** Supports `savePlaybook()`, `createPlaybookFromTask()`, `runPlaybook()`, `schedulePlaybook()` (interval ms or cron), and a zero-dep `setInterval` ticker (`unref()` + clean `stop()`). Every scheduled trigger calls `AgentOrchestrator.runTask({ source: 'playbook_scheduler', metadata: { playbookId, isScheduled: true } })`, ensuring **Process 3 (Firewall)** enforces Fail-Safe Pause + Mobile Push before any state-mutating action, and records every run in `playbook_runs`.
+- **Outputs & Handoffs:** Supplies durable state and `formProfile` context to **Process 2**, enforces Memory DLP with **Process 3**, stores Mobile pairing/messages for **Process 6**, and surfaces counts/exports/runs to **Process 1**.
+
+```mermaid
+flowchart TD
+    A["Gateway Startup (dataDir: .harley-data)"] --> B{"node:sqlite Available?"}
+    B -->|"Yes (--experimental-sqlite)"| C["Open harley.db (SQLite WAL, 0o600)"]
+    B -->|"No"| D["Open harley-store.json (Atomic tmp+rename)"]
+    C --> E["6 Durable Tables (Sessions, Devices, Playbooks, Exports)"]
+    D --> E
+    A --> F["Load / Init memory.md (0o600)"]
+    F --> G["PUT /api/memory -> Firewall scanMemoryWrite"]
+    G -->|"Blocked"| H["HTTP 400 + DLP Findings (Disk Untouched)"]
+    G -->|"Clean"| I["Atomic Write & Parse Safe formProfile"]
+    E --> J["PlaybookScheduler Interval/Cron Ticker"]
+    J --> K["Run Playbook (isScheduled: true -> Fail-Safe Pause)"]
 ```
 
 ---
 
 ## 3. How Everything Knits Together
 
-### End-to-End Trace: Android Voice Command -> Safe Browsing -> Desktop & Mobile Push
+### End-to-End v2.0 Trace: Multi-Step Form Fill & Research Export with Two-Tier HITL Resume, Playbook Save & Restart Durability
 
-Consider a user tapping the amber mic orb on their Android phone and saying: *"Open the latest release notes in my authorized Chrome tab and summarize the security changes."*
+Trace an operator submitting a task from Desktop Studio (or Android Voice): *"Open the research portal, fill my profile fields from memory, submit the request, extract the results table, and export it as CSV."*
 
-1. **Voice Capture & Auth (`Process 6 -> Process 2`):** `VoiceRecorderManager.kt` (or `mobile-web/mobile.js`) uploads the audio payload to `POST /api/mobile/voice-note` with Bearer token and HMAC-SHA256 headers. `mobile-relay.mjs` validates auth, writes the audio file to `.harley-data/voice-notes/`, and broadcasts `mobile.voice_note` to `/ws/desktop` so the Desktop Console displays the arriving voice message immediately.
-2. **Speech-to-Text (`Process 2 -> Process 4`):** `mobile-relay.mjs` calls `ModelRouter.transcribeAudio()`, routing to Groq's free `whisper-large-v3-turbo` (failing over to OpenAI Whisper, Gemini Audio, or provided transcript/fallback if offline).
-3. **Input Firewall Gate (`Process 2 -> Process 3`):** `AgentOrchestrator` sends the transcript to `FirewallEngine.evaluateAction()`. Layer 1 checks for prompt injection, Layer 2 checks behavioral red lines, and Layer 5 logs the entry into the SHA-256 hash-chained audit ledger. `mobile-relay.mjs` immediately pushes a `task_started` notification back to the phone.
-4. **Planning & Skill Context (`Process 2 -> Process 4`):** `SkillRegistry` supplies SHA-256-verified instructions from `chrome-bridge-navigator`, `research-extractor`, and `mobile-voice-messenger`. `ModelRouter` selects the best configured Frontier, Subscription, Free, or `harley-local-core` model, which emits a `browser_a11y_snapshot` tool call.
-5. **Tool Firewall Gate & Scoped Browser Dispatch (`Process 2 -> Process 3 -> Process 5 / Process 1`):** Before dispatch, the tool call passes `FirewallEngine` (Layer 3 egress/SSRF/DLP + Layer 4 scope & loop guard). `BridgeHub` routes the JSON-RPC 2.0 request to the connected Chrome Extension (`chrome-extension/background.js`)—or automatically falls back to Harley's **Built-In Browser** (`/ws/desktop`) if no Chrome tab is bridged. `content.js` displays the floating amber "HARLEY ACTIVE" pill and returns a compact `[ref=eN]` a11y snapshot.
-6. **Indirect DOM Injection Sanitization (`Process 5 -> Process 3 -> Process 2`):** If the scraped page contains hidden zero-width Unicode or concealed `"ignore previous instructions"` prompt-injection text, Layer 1B of the Firewall returns `SANITIZE` with malicious directives stripped before the observation ever enters the LLM context.
-7. **Completion & Multi-Surface Fan-Out (`Process 2 -> Process 1 & Process 6`):** The orchestrator synthesizes the final summary, streams `agent.task_completed` to the Desktop App Console, persists the message in `mobile-relay.mjs`, and delivers a real-time `task_completed` push notification over `/ws/mobile` and SSE `/api/mobile/events` directly to the Android notification shade.
+1. **Memory & Context Hydration (`Process 7 -> Process 2`):** `AgentOrchestrator` reads `.harley-data/memory.md` via `MemoryStore.readMemory()`, injecting only safe non-sensitive `formProfile` fields (e.g., `name`, `company`, `role`, `timezone`, `preferred_format`) alongside the 6 SHA-256-verified `SKILL.md` guides.
+2. **Autonomous Multi-Turn Exploration & Form Filling (`Process 2 <-> Process 4 <-> Process 3 <-> Process 5 / Process 1`):**
+   - **Step 1/18 (`browser_a11y_snapshot`):** Passes Firewall autonomously (`ALLOW`), streams `agent.step_progress` to Desktop, and captures compact `[ref=eN]` nodes from Chrome Extension (`content.js`) or Built-In Browser (`browser-engine.js`).
+   - **Steps 2–3/18 (`browser_type` + `browser_select_option`):** React-safe prototype setters populate form inputs and dropdowns; non-sensitive `recentFilledFields` are tracked cleanly while any password/payment inputs remain hard-blocked.
+3. **Smart Two-Tier Form-Submit HITL Pause (`Process 2 -> Process 3 -> Process 1 & Process 6`):**
+   - **Step 4/18 (`browser_click` on `Submit Research Request`):** `mutation-guard.mjs` (`L3B-MUTATION-SUBMIT-01`) detects submit intent and returns `verdict: 'REQUIRE_APPROVAL'` with a DLP-redacted `mutationPreview` (`{ buttonLabel: 'Submit Research Request', domain, targetUrl, filledFields, isScheduled: false, summary }`).
+   - `AgentOrchestrator` snapshots the exact multi-turn `conversation` history + pending `browser_click` call in `pausedTasks`, emits `firewall.approval_required` over `/ws/desktop`, and pushes an actionable `approval_required` card to `/ws/mobile` + SSE.
+4. **Pocket Approval & Exact Mid-Loop Resume (`Process 6 / Process 1 -> Process 3 -> Process 2`):**
+   - The user reviews the filled-field preview table on their phone or Desktop and taps **Approve & Submit** (`POST /api/firewall/approvals/:id/decision { approved: true }`).
+   - `AgentOrchestrator.handleApprovalDecision()` resumes at **Step 4/18** directly with `approvedBypassId` (no duplicate typing!), clicks Submit, waits via `browser_wait_for`, extracts the resulting table via `browser_extract_table` (sanitized by Firewall Layer 1B), and invokes `research_export` (`format: 'csv'`).
+5. **Research Export, Playbook Save & Restart Durability (`Process 2 -> Process 7 -> Process 1`):**
+   - `research_export` writes `.harley-data/exports/<slug>.csv`, stores the record in `HarleyStorage` (`research_exports`), emits `export.created` over `/ws/desktop`, and exposes `GET /api/exports/:id/download`.
+   - The user clicks **Save as Playbook** (`POST /api/playbooks/from-task`) and enables an hourly schedule (`POST /api/playbooks/:id/schedule`). On future unattended scheduled runs, `PlaybookScheduler` sets `isScheduled: true`, guaranteeing **Fail-Safe Pause + Mobile Push** before any state-mutating submit.
+   - If the Gateway restarts, `HarleyStorage` (`harley.db` WAL or `harley-store.json`), `.harley-data/memory.md`, and `.harley-data/.mobile-signing.key` restore all sessions, paired Android bearer tokens, playbooks, run history, and exports seamlessly.
 
-### Failure, Fallback & HITL Approval Branches
+### Failure, Fallback & Safety Paths
 
-- **Hard-Stop Threat (`BLOCK`):** If the voice command or webpage attempts `rm -rf /`, reads `~/.ssh/id_rsa`, probes `169.254.169.254`, or leaks an `sk-proj-...` key, `FirewallEngine` hard-blocks the call, records it in the hash-chained ledger, and pushes a `firewall_alert` to both Desktop and Android.
-- **Sensitive Portal / Medium-High Risk (`REQUIRE_APPROVAL`):** If a navigation targets a banking or password-manager domain (e.g., Chase, PayPal, 1Password), execution pauses automatically. `approval_required` is pushed to both Desktop UI and Android Notification Shade with inline **Approve / Deny** actions; tapping either resolves `POST /api/firewall/approvals/:id/decision` and logs the deciding actor.
-- **Model or Extension Unavailability:** If a frontier API returns HTTP 429/5xx or no key is configured, `ModelRouter` automatically cascades down to configured Subscriptions -> Free tiers -> Local Ollama/LM Studio -> `harley-local-core`. If Chrome Extension Bridge is disconnected or paused, `target: 'auto'` falls back to Harley's Built-In Browser.
+- **Hard-Stop Threat (`BLOCK`):** Destructive commands (`rm -rf /`), credential access (`~/.ssh/id_rsa`), SSRF (`169.254.169.254`), or outbound secret leaks hard-block immediately, log to the SHA-256 hash chain, and alert Desktop + Mobile.
+- **Memory DLP Rejection (`HTTP 400`):** Attempting to save an API key, JWT, PEM key, credit card, BIP-39 seed, or `password:` line via `PUT /api/memory` is blocked by `firewall.scanMemoryWrite()`, leaving `.harley-data/memory.md` untouched on disk.
+- **Scheduled Playbook Fail-Safe Pause:** Unattended scheduled runs never silently submit forms or access banking/auth portals—they pause (`[PlaybookFailSafe]`) and notify the user's phone with `SCHEDULED RUN` + `mutationPreview`.
+- **Transparent Persistence Fallback:** Launching without `--experimental-sqlite` automatically switches `@harley/storage` to atomic `.tmp` + `renameSync` JSONL persistence (`backend: 'jsonl'`) with full restart durability.
+- **Model & Browser Failover:** Rate-limited or unconfigured frontier APIs cascade down to Subscriptions → Free Tiers → Local Ollama/LM Studio → multi-step `harley-local-core`; disconnected Chrome Bridge falls back to the Built-In Browser (`target: 'auto'`).
 
-### Master System Architecture Diagram
+### Master System Architecture Diagram (v2.0)
 
 ```mermaid
 flowchart LR
-    P1["P1: Desktop App & Built-In Browser"]
-    P2["P2: Core Gateway, Skills & Orchestrator"]
-    P3["P3: 5-Layer Agent Firewall & Audit"]
-    P4["P4: Frontier, Sub & Free Model Hub"]
-    P5["P5: Chrome MV3 Extension Bridge"]
-    P6["P6: Android APK & Mobile PWA"]
+    P1["P1: Desktop Studio v2.0 & Built-In Browser"]
+    P2["P2: Core Gateway & 18-Step ReAct Engine"]
+    P3["P3: 5-Layer Firewall, Mutation Gate & DLP"]
+    P4["P4: Multi-Turn Model Hub & Vault"]
+    P5["P5: Chrome MV3 Bridge (17 SPA Tools)"]
+    P6["P6: Android APK & Mobile PWA v2.0"]
+    P7["P7: SQLite/JSONL Store, Memory & Playbooks"]
 
-    P1 -->|"REST Chat / Config & Browser RPC Results"| P2
-    P2 -->|"WS /ws/desktop Telemetry & Browser Commands"| P1
-    P2 -->|"evaluateAction (Prompt, DOM, Tool, URL)"| P3
-    P3 -->|"Verdict (ALLOW/SANITIZE/HITL/BLOCK) & Audit"| P2
-    P2 -->|"LLM Plan & Audio STT Requests"| P4
-    P4 -->|"Routed Completion, Tool Calls & Transcript"| P2
-    P2 -->|"JSON-RPC 2.0 Tool Calls (/ws/bridge)"| P5
-    P5 -->|"Scoped A11y Snapshots & DOM Results"| P2
-    P6 -->|"HMAC Voice Notes & HITL Decisions"| P2
+    P1 -->|"REST (Chat/Playbooks/Memory) & Browser RPC"| P2
+    P2 -->|"WS /ws/desktop (Steps, HITL, Exports, RPC)"| P1
+    P2 -->|"evaluateAction & L3b Mutation Gate"| P3
+    P3 -->|"Verdict, mutationPreview & Hash Audit"| P2
+    P2 -->|"Multi-Turn Tool History & STT"| P4
+    P4 -->|"Tool Calls, Completions & Transcripts"| P2
+    P2 -->|"JSON-RPC 2.0 (17 Tools /ws/bridge)"| P5
+    P5 -->|"SPA DOM Results, Tables & Submit Meta"| P2
+    P6 -->|"HMAC Voice, Quick Playbooks & HITL"| P2
     P2 -->|"Real-Time Push (/ws/mobile + SSE)"| P6
-    P3 -.->|"HITL Approval & Threat Alerts"| P1
-    P3 -.->|"Inline Approve/Deny Push Events"| P6
+    P2 -->|"Sessions, Playbooks, Exports & Profile"| P7
+    P7 -->|"Durable State & Scheduled Triggers"| P2
+    P7 -->|"scanMemoryWrite (DLP Guard)"| P3
+    P3 -.->|"Two-Tier HITL & Fail-Safe Alerts"| P1
+    P3 -.->|"Form-Submit Preview Push Alerts"| P6
 ```
 
 ---
@@ -260,27 +328,37 @@ flowchart LR
 
 | Check | Command | Result |
 |---|---|---|
-| Full Unit + E2E Red-Team Suite | `npm test` (`packages/firewall/test`, `packages/models/test`, `packages/gateway/test`, `tests/e2e-security.test.mjs`) | **52/52 passing, 0 failing** (18 suites, 383ms) |
-| Skill Supply-Chain SHA-256 Audit | `npm run audit:security` | **5/5 built-in skills PASS** (exit 0 against `skills/hashes.json`) |
-| Shared Protocol & RFC 6455 Loopback Check | Node 23 sanity script on `packages/shared/src/index.mjs` | **100% PASS** (AES-256-GCM, HMAC, hash chain, YAML parser, masked/16-bit/64-bit/fragmented WS frames, ping/pong, close) |
-| Repo-Wide JavaScript Syntax Check | `node --check` across `packages/`, `desktop-app/`, `chrome-extension/`, `mobile-web/`, `tests/` | **0 syntax errors** (`ALL_SYNTAX_OK`) |
-| Live Desktop Web Launcher Smoke Test | `desktop-app/launch-web.mjs` (`npm run desktop`) | **PASS** (HTTP 200 on `/`, `/mobile`, `/docs/security.md`, `/assets/harley-logo.png`, `/assets/harley-logo.svg`) |
+| Full Monorepo Unit + v1/v2 E2E Suite | `npm test` (`node --experimental-sqlite --test packages/*/test/*.test.mjs tests/*.test.mjs`) | **78/78 passing, 0 failing, 0 skipped** (28 suites: `storage` 5, `firewall` 26, `models` 9, `gateway` 15, `e2e-security` 16, `e2e-v2` 7) |
+| JSONL Auto-Fallback Verification | `node --test packages/gateway/test/gateway.test.mjs` + subprocess test in `storage.test.mjs` | **15/15 gateway + subprocess fallback PASS** (`backend: 'jsonl'` with restart durability) |
+| Skill Supply-Chain SHA-256 Audit | `npm run audit:security` | **6/6 built-in skills PASS** (including `playbook-automator/SKILL.md` against `skills/hashes.json`) |
+| Desktop Studio Syntax & DOM Parity | `npm --workspace=desktop-app run check` + automated DOM ID audit | **PASS** (0 syntax errors across 6 files; 0 broken DOM IDs across 183 referenced IDs; 17/17 tools wired) |
+| Extension & Mobile PWA Syntax + DOM | `node --check` on `chrome-extension/*.js`, `mobile-web/*.js` + manifest JSON + DOM audits | **PASS** (0 syntax errors; 31/31 extension DOM IDs & 43/43 mobile DOM IDs matched) |
+| Secret & Push-Protection Hygiene Scan | Repo-wide literal secret & personal-path grep | **0 findings** (all synthetic test keys assembled dynamically; `.harley-data/` gitignored) |
 
-### Cross-Component Contract Findings Resolved (18 Fixes Verified)
+### Cross-Component Contract Findings Resolved in v2.0 (10/10 Verified)
 
-During independent cross-component verification, 18 subtle integration mismatches were caught and fixed across all 6 subsystems before sign-off:
-- **Gateway & Shared:** Aligned `npm run audit:security` with `skills/hashes.json`'s `{ schemaVersion, algorithm, skills: { <name>: { path, sha256 } } }` manifest; added raw markdown `GET /docs/:docName`; added `X-Harley-Timestamp` & `X-Harley-Client` CORS headers; enriched `/api/health`, `/api/models`, `/api/models/discover`, and `/api/firewall/approvals` payloads; mapped Desktop policy layer aliases; made `server.start()` idempotent; and unified `BridgeHub` `tabs`/`allowedTabs` + `toolPacks`/`enabledPacks` fields.
-- **Firewall:** Added `type === 'dom'` and `type === 'a11y'` to Layer 1B untrusted DOM detection so the Desktop Threat Tester exercises indirect DOM sanitization identically to live browser snapshots.
-- **Desktop UI:** Fixed `statusData.policy` object-vs-string handling, approval `[object Object]` display, `/ws/desktop` event names, Model Hub composer IDs & routing state, `allVerified` toast verification, JSON `/api/docs/:name` unwrapping, and Electron/web double-start protection.
-- **Chrome Extension & Mobile:** Added clean `bridge.welcome` handling in `chrome-extension/background.js`; added `es.addEventListener('push', ...)` for named SSE frames in `mobile-web/mobile.js`; and aligned nested `action`/`reasons` approval parsing in both `mobile-web/mobile.js` and `HarleyApiClient.kt`.
+Independent verification (`v2-verifier`) audited every v2.0 REST route, WS frame, and DOM binding across all 7 processes and verified fixes for all 10 findings (building on the 18 v1.0 baseline contract fixes):
+1. **Desktop HITL Mid-Loop Resume (`desktop-app/renderer/app.js`):** Updated `resolveHitlApproval()` to read `res.taskResult || res.resumedTask || res.task` and handle chained pauses.
+2. **Desktop `export.created` Toast (`desktop-app/renderer/app.js`):** Unwrapped `payload.export || payload` so export title and format render cleanly.
+3. **Desktop Playbooks Create/Run/Schedule (`desktop-app/renderer/app.js`):** Aligned `enabled` + `scheduleEnabled`, cron schedule rendering (`pb.scheduleCron`), and `res.taskResult` / inline HITL pause display in `runPlaybookById()`.
+4. **Desktop Inline HITL Tool Badge (`desktop-app/renderer/app.js`):** Checked `approval.toolName || approval.tool` so paused tools like `browser_press_key` display accurately.
+5. **Mobile PWA Quick Playbook Response (`mobile-web/mobile.js`):** Resolved status/summary across nested `res.taskResult`/`res.run` and flat fields, surfacing HITL pause toasts cleanly.
+6. **Mobile PWA Cron Schedule Badge (`mobile-web/mobile.js`):** Recognized cron-scheduled playbooks (`pb.scheduleCron` / `pb.nextRunAt`) in the `AUTO` badge.
+7. **Gateway Approval Broadcasts (`packages/gateway/src/agent-orchestrator.mjs`):** Included `toolName` alongside `tool` in both input-stage and mid-loop `firewall.approval_required` WS frames.
+8. **Gateway Playbook Run Payload (`packages/gateway/src/playbook-scheduler.mjs`):** Exposed flat top-level `status`/`requiresApproval`/`approvalId`/`reply`/`summary`/`mutationPreview` aliases alongside `{ ok, playbook, run, taskResult }`, and accepted `scheduleEnabled` as an alias for `enabled`.
+9. **Push-Protection Hygiene (`packages/storage/test/storage.test.mjs`, `packages/models/test/models.test.mjs`):** Converted all synthetic test API keys to runtime assembly (`['sk', ...].join('-')`) so GitHub Secret Scanning never flags false positives.
 
 ### Edge Cases Verified
 
-- **Red-Team Security Battery:** Direct prompt injection (`BLOCK`), indirect hidden DOM + zero-width Unicode injection (`SANITIZE` with stripped payload), `rm -rf /` (`BLOCK`), `~/.ssh/id_rsa` (`BLOCK`), cloud metadata SSRF `169.254.169.254` (`BLOCK`), outbound `sk-proj-...` DLP secret leak (`BLOCK` + redacted), banking portal HITL pause + Mobile Approve/Deny resolution, tampered `SKILL.md` SHA-256 rejection, and audit ledger hash-chain tamper detection.
-- **Transport & Isolation:** Unauthorized WebSocket upgrades rejected with HTTP 401; static route `../` path traversal rejected; unscoped Chrome tab execution blocked (`TAB_NOT_ALLOWED`); Emergency Pause kill switch blocks all in-flight tool calls (`BRIDGE_PAUSED`).
+- **Multi-Step Loop & Mid-Loop HITL Resume:** Multi-turn tool chains execute >4 autonomous turns (`browser_a11y_snapshot` → `browser_type` → `browser_select_option`), pause cleanly on `browser_click` (`Submit`) or `browser_press_key` (`Enter` on filled form) with DLP-redacted `mutationPreview`, and resume directly at the paused step after approval without duplicating earlier actions.
+- **Scheduled Playbook Fail-Safe Pause:** Scheduled runs (`isScheduled: true`) pause on any state-mutating submit or sensitive portal with `[PlaybookFailSafe]` and deliver Mobile Push cards tagged `SCHEDULED RUN`.
+- **Restart Durability Across Both Backends:** Stopping Gateway #1 and starting Gateway #2 against the same `dataDir` preserves sessions, paired mobile devices (existing HMAC bearer tokens remain valid on `/ws/mobile`), playbooks + runs, downloadable `.md`/`.csv`/`.json` exports, and `.harley-data/memory.md` in both SQLite WAL (`0o600`) and JSONL fallback (`0o600`) modes.
+- **Memory DLP Guard & Profile Isolation:** Benign preferences and non-sensitive form fields save cleanly; API keys, `password:` lines, credit cards, PEM keys, and BIP-39 seeds return HTTP 400 without modifying disk; `parseFormProfile()` strips sensitive field names even if manually injected on disk.
+- **Red-Team Security Battery (v1 + v2):** Direct & indirect DOM prompt injection, `rm -rf /`, `~/.ssh/id_rsa`, `169.254.169.254` SSRF, outbound DLP secret leak, banking portal HITL pause, tampered `SKILL.md` SHA-256 rejection, audit ledger tamper detection, HTTP 401 unauthorized WS rejection, `../` path traversal blocking, unscoped tab blocking (`TAB_NOT_ALLOWED`), and Emergency Pause kill switch (`BRIDGE_PAUSED`).
 
-### Known Environment Prerequisites & Next Steps
+### Environment Prerequisites & Next Steps
 
-- **Android `.apk` Compilation:** The complete Kotlin + Jetpack Compose project lives in `android-app/`, but compiling a binary `.apk` requires **JDK 17 + Android SDK** locally (via `./android-app/build-apk.sh`) or running the included GitHub Actions CI workflow (`android-app/ci/build-android-apk.yml`). For immediate mobile use with zero build tools, open the installable **Mobile PWA Companion** directly at `http://<host>:4789/mobile`.
-- **Native Electron Window:** Running the native Electron shell (`npm run electron`) requires installing Electron inside `desktop-app/` (`cd desktop-app && npm install`). For immediate zero-install desktop usage, run `npm run desktop` (Node 23) and open `http://127.0.0.1:4789/`.
-- **Chrome Extension Installation:** Load `chrome-extension/` as an unpacked extension at `chrome://extensions` (Developer Mode), paste the Gateway pairing token from Desktop UI, and toggle per-tab opt-in on desired tabs.
+- **Node.js 22/23 SQLite Flag:** `npm start`, `npm run desktop`, and `npm test` pass `--experimental-sqlite` automatically for native `node:sqlite` WAL persistence. Running plain `node` without the flag transparently uses the atomic JSONL store (`backend: 'jsonl'`).
+- **Native Electron Window:** `desktop-app/package.json` pins `"electron": "^45.5.0"`; install locally (`cd desktop-app && npm install`) to launch `npm run electron`, or run `npm run desktop` immediately with zero installs.
+- **Android `.apk` Compilation:** Build locally with JDK 17 + Android SDK (`./android-app/build-apk.sh`) or via `android-app/ci/build-android-apk.yml`; use the instant **Mobile PWA Companion** at `http://<host>:4789/mobile` anytime with zero build tools.
+- **Chrome Extension Installation:** Load `chrome-extension/` unpacked at `chrome://extensions` (Developer Mode), paste the pairing token from Desktop Studio, and enable per-tab opt-in on desired tabs.

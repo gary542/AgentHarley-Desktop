@@ -3,7 +3,7 @@
  * - Native Notification API display with inline Firewall Approve/Deny actions
  */
 
-const CACHE_NAME = 'harley-mobile-shell-v1';
+const CACHE_NAME = 'harley-mobile-v2';
 const SHELL_ASSETS = [
   '/mobile/',
   '/mobile/index.html',

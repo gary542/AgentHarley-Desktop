@@ -49,6 +49,8 @@ export class MobileRelay extends EventEmitter {
     super();
     this.dataDir = options.dataDir || path.resolve(process.cwd(), '.harley-data');
     this.voiceNotesDir = path.join(this.dataDir, 'voice-notes');
+    this.signingKeyPath = path.join(this.dataDir, '.mobile-signing.key');
+    this.storage = options.storage || null;
     this.firewall = options.firewall || null;
     this.modelRouter = options.modelRouter || null;
     this.orchestrator = options.orchestrator || null;
@@ -56,7 +58,9 @@ export class MobileRelay extends EventEmitter {
     this.host = options.host || '127.0.0.1';
     this.port = options.port || 4789;
 
-    this.signingSecret = options.signingSecret || crypto.randomBytes(32);
+    fs.mkdirSync(this.voiceNotesDir, { recursive: true });
+
+    this.signingSecret = options.signingSecret || this._loadOrCreateSigningSecret();
     this.pairingCode = generateSixDigitCode();
     this.pairingCodeExpiresAt = Date.now() + 30 * 60 * 1000; // 30 mins
     this.fingerprint = crypto
@@ -77,7 +81,72 @@ export class MobileRelay extends EventEmitter {
     /** @type {Array<object>} */
     this.voiceNotes = [];
 
-    fs.mkdirSync(this.voiceNotesDir, { recursive: true });
+    if (this.storage) {
+      this.hydrateFromStorage(this.storage);
+    }
+  }
+
+  _loadOrCreateSigningSecret() {
+    try {
+      if (fs.existsSync(this.signingKeyPath)) {
+        const raw = fs.readFileSync(this.signingKeyPath, 'utf8').trim();
+        if (raw.length >= 64 && /^[0-9a-f]+$/i.test(raw)) {
+          return Buffer.from(raw, 'hex');
+        }
+      }
+    } catch {
+      // fall through to recreate key
+    }
+
+    const secret = crypto.randomBytes(32);
+    try {
+      fs.mkdirSync(this.dataDir, { recursive: true });
+      fs.writeFileSync(this.signingKeyPath, secret.toString('hex'), { mode: 0o600 });
+      try {
+        fs.chmodSync(this.signingKeyPath, 0o600);
+      } catch {
+        // ignore chmod failures on non-POSIX filesystems
+      }
+    } catch {
+      // fallback to ephemeral key if disk write fails
+    }
+    return secret;
+  }
+
+  attachStorage(storage) {
+    this.storage = storage || null;
+    if (this.storage) {
+      this.hydrateFromStorage(this.storage);
+    }
+  }
+
+  hydrateFromStorage(storage = this.storage) {
+    if (!storage) return;
+    try {
+      if (typeof storage.listPairedDevices === 'function') {
+        const devices = storage.listPairedDevices() || [];
+        for (const dev of devices) {
+          if (dev?.deviceId) {
+            this.pairedDevices.set(dev.deviceId, dev);
+          }
+        }
+      }
+      if (typeof storage.listMobileMessages === 'function') {
+        const savedMsgs = storage.listMobileMessages(500) || [];
+        const existingIds = new Set(this.messages.map((m) => m.id));
+        const merged = [...this.messages];
+        for (const m of savedMsgs) {
+          if (m?.id && !existingIds.has(m.id)) {
+            existingIds.add(m.id);
+            merged.push(m);
+          }
+        }
+        merged.sort((a, b) => Date.parse(a.timestamp || 0) - Date.parse(b.timestamp || 0));
+        this.messages = merged.slice(-500);
+      }
+    } catch {
+      // Do not crash startup on storage hydration error
+    }
   }
 
   setOrchestrator(orchestrator) {
@@ -220,6 +289,13 @@ export class MobileRelay extends EventEmitter {
     };
 
     this.pairedDevices.set(deviceId, device);
+    if (this.storage && typeof this.storage.savePairedDevice === 'function') {
+      try {
+        this.storage.savePairedDevice(device);
+      } catch {
+        // non-fatal persistence error
+      }
+    }
 
     this.pushNotification({
       type: 'info',
@@ -284,7 +360,15 @@ export class MobileRelay extends EventEmitter {
     this.wsClients.set(clientId, record);
 
     if (decoded && this.pairedDevices.has(decoded.did)) {
-      this.pairedDevices.get(decoded.did).lastSeenAt = new Date().toISOString();
+      const dev = this.pairedDevices.get(decoded.did);
+      dev.lastSeenAt = new Date().toISOString();
+      if (this.storage && typeof this.storage.savePairedDevice === 'function') {
+        try {
+          this.storage.savePairedDevice(dev);
+        } catch {
+          // ignore
+        }
+      }
     }
 
     this._safeSend(socket, {
@@ -372,8 +456,10 @@ export class MobileRelay extends EventEmitter {
     taskId = null,
     approvalId = null,
     riskScore = null,
+    mutationPreview = null,
     metadata = {},
   }) {
+    const resolvedPreview = mutationPreview || metadata?.mutationPreview || null;
     const notification = {
       id: makeId('push'),
       event: 'push',
@@ -383,13 +469,22 @@ export class MobileRelay extends EventEmitter {
       taskId,
       approvalId,
       riskScore,
-      metadata,
+      ...(resolvedPreview ? { mutationPreview: resolvedPreview } : {}),
+      metadata: resolvedPreview ? { ...metadata, mutationPreview: resolvedPreview } : metadata,
       timestamp: new Date().toISOString(),
     };
 
     this.messages.push(notification);
     if (this.messages.length > 500) {
       this.messages.splice(0, this.messages.length - 500);
+    }
+
+    if (this.storage && typeof this.storage.saveMobileMessage === 'function') {
+      try {
+        this.storage.saveMobileMessage(notification);
+      } catch {
+        // non-fatal persistence error
+      }
     }
 
     const serialized = JSON.stringify(notification);

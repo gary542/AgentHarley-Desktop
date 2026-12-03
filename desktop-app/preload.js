@@ -26,11 +26,14 @@ function isSafeBrowserUrl(rawUrl) {
 
 contextBridge.exposeInMainWorld('harleyDesktop', {
   isElectron: true,
+  version: '2.0.0',
+  upgradedFrom: '1.0.0',
   platform: process.platform,
   arch: process.arch,
   gatewayUrl: DEFAULT_GATEWAY_URL,
   browserPartition: 'persist:harley-browser',
   versions: {
+    harley: '2.0.0',
     electron: process.versions.electron || 'unknown',
     chrome: process.versions.chrome || 'unknown',
     node: process.versions.node || 'unknown'
@@ -55,6 +58,12 @@ contextBridge.exposeInMainWorld('harleyDesktop', {
     isSafeUrl: isSafeBrowserUrl,
     clearPartition: () => ipcRenderer.invoke('harley:browser-clear-partition'),
     openExternal: (url) => ipcRenderer.invoke('harley:open-external', url),
+    executeInBrowserView: (webContentsId, script) => {
+      if (!Number.isInteger(webContentsId) || webContentsId <= 0 || typeof script !== 'string') {
+        return Promise.resolve({ ok: false, error: 'Invalid webContentsId or script' });
+      }
+      return ipcRenderer.invoke('harley:execute-in-browser-view', { webContentsId, script });
+    },
     onOpenTabRequest: (listener) => {
       if (typeof listener !== 'function') return () => {};
       const wrapped = (_event, payload) => listener(payload);

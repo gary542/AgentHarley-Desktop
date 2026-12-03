@@ -8,7 +8,7 @@
  *   - Connects to or auto-starts local Harley Gateway (http://127.0.0.1:4789)
  */
 
-import { app, BrowserWindow, ipcMain, session, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, session, shell, webContents } from 'electron';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -225,7 +225,9 @@ function registerIpcHandlers() {
     platform: process.platform,
     arch: process.arch,
     partition: BROWSER_PARTITION,
-    appVersion: app.getVersion()
+    appVersion: app.getVersion() || '2.0.0',
+    harleyVersion: '2.0.0',
+    upgradedFrom: '1.0.0'
   }));
 
   ipcMain.handle('harley:window-minimize', () => {
@@ -264,6 +266,41 @@ function registerIpcHandlers() {
     await shell.openExternal(targetUrl);
     return { ok: true };
   });
+
+  /**
+   * AgentHarley v2.0 Safe Electron <webview> DOM Injection Helper.
+   * Executes validated automation scripts ONLY inside isolated guest <webview>
+   * WebContents belonging to persist:harley-browser (never the main shell).
+   */
+  ipcMain.handle('harley:execute-in-browser-view', async (_event, payload = {}) => {
+    const { webContentsId, script } = payload || {};
+    if (!Number.isInteger(webContentsId) || webContentsId <= 0) {
+      return { ok: false, error: 'Invalid webContentsId' };
+    }
+    if (typeof script !== 'string' || !script.trim() || script.length > 65536) {
+      return { ok: false, error: 'Invalid script payload' };
+    }
+
+    const guest = webContents.fromId(webContentsId);
+    if (!guest || guest.isDestroyed()) {
+      return { ok: false, error: 'Target browser webview is no longer active' };
+    }
+    if (guest.getType() !== 'webview') {
+      return { ok: false, error: 'Refused execution on non-webview target' };
+    }
+
+    const currentUrl = guest.getURL() || '';
+    if (currentUrl && currentUrl !== 'about:blank' && !isSafeNavigationUrl(currentUrl)) {
+      return { ok: false, error: 'Refused execution on unsafe URL scheme' };
+    }
+
+    try {
+      const value = await guest.executeJavaScript(script, true);
+      return { ok: true, value };
+    } catch (err) {
+      return { ok: false, error: err?.message || 'Webview script execution failed' };
+    }
+  });
 }
 
 async function createMainWindow() {
@@ -276,7 +313,7 @@ async function createMainWindow() {
     minHeight: 700,
     backgroundColor: '#0C0D10',
     show: false,
-    title: 'Harley — Autonomous AI Studio',
+    title: 'AgentHarley v2.0 — Autonomous AI Studio',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'hidden',
     trafficLightPosition: { x: 16, y: 16 },
     webPreferences: {

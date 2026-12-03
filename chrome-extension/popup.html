@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Harley Extension Bridge</title>
+  <title>AgentHarley v2.0 — Chrome Extension Bridge</title>
   <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
@@ -51,9 +51,12 @@
             <circle cx="105" cy="84" r="4" fill="#1A1D24" stroke="#FBBF24" stroke-width="2" />
           </svg>
         </div>
-        <div>
-          <h1 class="brand-title">HARLEY</h1>
-          <p class="brand-sub">Chrome Extension Bridge</p>
+        <div class="brand-copy">
+          <div class="brand-title-row">
+            <h1 class="brand-title">HARLEY</h1>
+            <span class="version-pill" aria-label="Version 2.0">v2.0</span>
+          </div>
+          <p class="brand-sub">v2.0 Upgraded · React-Safe Forms · 17 Tools</p>
         </div>
       </div>
 
@@ -118,7 +121,7 @@
     <section class="card fade-in stagger-3" aria-label="Modular Tool Packs">
       <div class="card-head">
         <span class="card-title">Modular Tool Packs</span>
-        <span id="enabledToolsCount" class="muted-meta">11 tools active</span>
+        <span id="enabledToolsCount" class="muted-meta">17 tools active</span>
       </div>
 
       <div class="packs-grid">
@@ -130,7 +133,7 @@
               <span class="slider"></span>
             </span>
           </div>
-          <span class="pack-tools">navigate · list · switch</span>
+          <span class="pack-tools" title="navigate · list · switch · open_tab · close_tab">navigate · list · switch · open · close</span>
         </label>
 
         <label class="pack-tile" data-pack="a11yVision">
@@ -141,7 +144,7 @@
               <span class="slider"></span>
             </span>
           </div>
-          <span class="pack-tools">a11y tree · screenshot</span>
+          <span class="pack-tools" title="a11y tree · screenshot · wait_for">a11y tree · screenshot · wait_for</span>
         </label>
 
         <label class="pack-tile" data-pack="domAction">
@@ -152,7 +155,7 @@
               <span class="slider"></span>
             </span>
           </div>
-          <span class="pack-tools">click · type · scroll · text</span>
+          <span class="pack-tools" title="click · type · select · press_key · scroll · text">click · type · select · key · scroll · text</span>
         </label>
 
         <label class="pack-tile" data-pack="researchClipper">
@@ -163,7 +166,7 @@
               <span class="slider"></span>
             </span>
           </div>
-          <span class="pack-tools">links · page metadata</span>
+          <span class="pack-tools" title="links · page metadata · extract_table">links · metadata · extract_table</span>
         </label>
       </div>
     </section>

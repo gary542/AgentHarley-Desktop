@@ -23,6 +23,9 @@ export {
 } from './vault.mjs';
 
 export {
+  formatMessagesForOpenAI,
+  formatMessagesForAnthropic,
+  formatMessagesForGemini,
   invokeOpenAICompatible,
   invokeAnthropic,
   invokeGemini,
@@ -45,4 +48,7 @@ export {
   ModelRouter,
   createModelRouter,
   ROUTING_MODES,
+  normalizeConversationMessages,
+  createAssistantToolMessage,
+  createToolResultMessage,
 } from './router.mjs';

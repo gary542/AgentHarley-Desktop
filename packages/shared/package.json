@@ -1,6 +1,6 @@
 {
   "name": "@harley/shared",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Zero-dependency shared protocol, crypto, skills parser, theme tokens, and RFC 6455 WebSocket primitives for Harley.",
   "type": "module",
   "main": "./src/index.mjs",

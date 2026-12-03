@@ -1,19 +1,22 @@
 /**
- * Harley Extension Bridge — Manifest V3 Background Service Worker
+ * AgentHarley v2.0 Extension Bridge — Manifest V3 Background Service Worker
  *
  * OpenClaw-inspired authenticated WebSocket bridge connecting Chrome browser
- * capabilities to the Harley Desktop Agent Gateway (ws://127.0.0.1:4789/ws/bridge).
+ * capabilities (17 tools across 4 modular packs) to the Harley Desktop Agent
+ * Gateway (ws://127.0.0.1:4789/ws/bridge).
  *
  * Security invariants (per security.md & bestpractices.md):
  *  - Explicit per-tab opt-in via allowedTabIds (zero global wildcard automation).
  *  - Unconditional block on chrome://, chrome-extension://, devtools://, file://, etc.
  *  - Automatic block on banking, payment, password manager, and SSO/auth domains
  *    unless explicitly overridden per-tab by the user.
+ *  - browser_open_tab refuses restricted/sensitive URLs and auto-scopes only safe
+ *    Harley-opened tabs; browser_close_tab only closes tabs in allowedTabIds.
  *  - Immediate Global Emergency Pause / Kill Switch from popup or in-page pill.
  *  - Loopback-only plaintext WebSocket enforcement (non-loopback requires wss://).
  */
 
-const EXTENSION_VERSION = "1.0.0";
+const EXTENSION_VERSION = "2.0.0";
 const DEFAULT_BRIDGE_URL = "ws://127.0.0.1:4789/ws/bridge";
 
 const ALARM_KEEPALIVE = "harley-ws-keepalive";
@@ -120,12 +123,12 @@ const SENSITIVE_HOST_REGEX =
 const SENSITIVE_PATH_REGEX =
   /\/(login|signin|sign-in|oauth|authorize|checkout|billing\/payment|settings\/tokens|settings\/security|sessions|password|2fa|mfa)(\/|$|\?)/i;
 
-// Modular Tool Pack Definitions (registered via JSON-RPC bridge.register)
+// Modular Tool Pack Definitions (17 v2.0 tools registered via JSON-RPC bridge.register)
 const TOOL_PACKS = {
   navigator: {
     id: "navigator",
     label: "Navigator Pack",
-    description: "Navigate authorized tabs, list scoped tabs, and switch focus.",
+    description: "Navigate authorized tabs, list/switch scoped tabs, and safely open or close Harley-scoped tabs.",
     tools: [
       {
         name: "browser_navigate",
@@ -167,12 +170,40 @@ const TOOL_PACKS = {
           required: ["tabId"],
         },
       },
+      {
+        name: "browser_open_tab",
+        pack: "navigator",
+        riskLevel: "medium",
+        description: "Open a new safe http(s):// tab and auto-scope it to allowedTabIds (blocks restricted/sensitive URLs).",
+        inputSchema: {
+          type: "object",
+          properties: {
+            url: { type: "string", description: "Safe http:// or https:// URL to open." },
+            active: { type: "boolean", default: true, description: "Whether to focus the newly opened tab." },
+            waitForLoad: { type: "boolean", default: true },
+          },
+          required: ["url"],
+        },
+      },
+      {
+        name: "browser_close_tab",
+        pack: "navigator",
+        riskLevel: "medium",
+        description: "Close an authorized Chrome tab (refuses tabs not in allowedTabIds).",
+        inputSchema: {
+          type: "object",
+          properties: {
+            tabId: { type: "integer", description: "Authorized tab ID to close." },
+          },
+          required: ["tabId"],
+        },
+      },
     ],
   },
   a11yVision: {
     id: "a11yVision",
     label: "A11y Vision Pack",
-    description: "OpenClaw-style compact accessibility tree snapshots and visible tab screenshots.",
+    description: "OpenClaw-style compact accessibility tree snapshots, visible screenshots, and DOM condition waits.",
     tools: [
       {
         name: "browser_a11y_snapshot",
@@ -203,18 +234,33 @@ const TOOL_PACKS = {
           },
         },
       },
+      {
+        name: "browser_wait_for",
+        pack: "a11yVision",
+        riskLevel: "low",
+        description: "Wait cleanly via MutationObserver + polling until a visible CSS selector or text appears.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            tabId: { type: "integer" },
+            selector: { type: "string", description: "CSS selector to wait for." },
+            text: { type: "string", description: "Visible text substring to wait for." },
+            timeoutMs: { type: "integer", minimum: 250, maximum: 15000, default: 8000 },
+          },
+        },
+      },
     ],
   },
   domAction: {
     id: "domAction",
     label: "DOM Action Pack",
-    description: "Click, type, scroll, and extract sanitized text by [ref=eN] handle or CSS selector.",
+    description: "React/SPA-safe click, type, dropdown selection, keyboard events, scroll, and sanitized text extraction.",
     tools: [
       {
         name: "browser_click",
         pack: "domAction",
         riskLevel: "medium",
-        description: "Click an interactive element by a11y ref handle (e.g. e12) or CSS selector.",
+        description: "Click an interactive element by a11y ref handle (e.g. e12) or CSS selector with mutation-intent metadata.",
         inputSchema: {
           type: "object",
           properties: {
@@ -228,7 +274,7 @@ const TOOL_PACKS = {
         name: "browser_type",
         pack: "domAction",
         riskLevel: "high",
-        description: "Type text into a non-sensitive input/textarea by a11y ref handle or CSS selector.",
+        description: "React/Vue/Angular SPA-safe typing into a non-sensitive input/textarea by a11y ref or CSS selector.",
         inputSchema: {
           type: "object",
           properties: {
@@ -240,6 +286,43 @@ const TOOL_PACKS = {
             submit: { type: "boolean", default: false },
           },
           required: ["text"],
+        },
+      },
+      {
+        name: "browser_select_option",
+        pack: "domAction",
+        riskLevel: "medium",
+        description: "Select a <select> option by value or label (or click an ARIA combobox/listbox option).",
+        inputSchema: {
+          type: "object",
+          properties: {
+            tabId: { type: "integer" },
+            ref: { type: "string" },
+            selector: { type: "string" },
+            value: { type: "string", description: "Option value to select." },
+            label: { type: "string", description: "Visible option label text to select." },
+          },
+        },
+      },
+      {
+        name: "browser_press_key",
+        pack: "domAction",
+        riskLevel: "medium",
+        description: "Dispatch realistic keydown/keypress/keyup events (Enter, Tab, Escape, arrows, modifiers).",
+        inputSchema: {
+          type: "object",
+          properties: {
+            tabId: { type: "integer" },
+            key: { type: "string", description: "Key name (e.g. Enter, Tab, Escape, ArrowDown)." },
+            ref: { type: "string" },
+            selector: { type: "string" },
+            modifiers: {
+              type: "array",
+              items: { type: "string" },
+              description: "Optional modifier keys (Control, Shift, Alt, Meta).",
+            },
+          },
+          required: ["key"],
         },
       },
       {
@@ -280,7 +363,7 @@ const TOOL_PACKS = {
   researchClipper: {
     id: "researchClipper",
     label: "Research Clipper Pack",
-    description: "Extract structured links and sanitized page metadata for research tasks.",
+    description: "Extract structured links, sanitized page metadata, and HTML/ARIA tables for research export.",
     tools: [
       {
         name: "browser_extract_links",
@@ -306,6 +389,21 @@ const TOOL_PACKS = {
           type: "object",
           properties: {
             tabId: { type: "integer" },
+          },
+        },
+      },
+      {
+        name: "browser_extract_table",
+        pack: "researchClipper",
+        riskLevel: "low",
+        description: "Extract structured sanitized headers and rows from HTML <table> or ARIA table/grid elements.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            tabId: { type: "integer" },
+            ref: { type: "string" },
+            selector: { type: "string" },
+            maxRows: { type: "integer", minimum: 1, maximum: 500, default: 100 },
           },
         },
       },
@@ -713,6 +811,8 @@ async function sendBridgeRegister() {
         tabScopedOnly: true,
         sensitiveDomainsBlockedByDefault: true,
         promptInjectionSanitization: true,
+        twoTierMutationDetection: true,
+        spaSafeForms: true,
       },
     },
   });
@@ -1294,6 +1394,146 @@ async function dispatchToolExecution(rpcId, toolName, params = {}) {
       return;
     }
 
+    if (toolName === "browser_open_tab") {
+      const destUrl = typeof params.url === "string" ? params.url.trim() : "";
+      const classification = classifyUrlSecurity(destUrl);
+      if (classification.level !== "safe") {
+        const reason =
+          classification.level === "sensitive"
+            ? `FIREWALL_SENSITIVE_DOMAIN: Refusing to open sensitive banking/auth URL (${classification.reason}).`
+            : `FIREWALL_BLOCKED_PROTOCOL: ${classification.reason}`;
+        await appendExecutionLog({
+          tool: toolName,
+          pack: packKey,
+          url: destUrl,
+          status: "blocked",
+          durationMs: Date.now() - startedAt,
+          reason,
+        });
+        sendRpcError(rpcId, RPC_ERRORS.FIREWALL_BLOCKED, reason);
+        return;
+      }
+
+      const created = await chrome.tabs.create({
+        url: destUrl,
+        active: params.active !== false,
+      });
+
+      let finalTab = created;
+      if (params.waitForLoad !== false && typeof created.id === "number") {
+        const loaded = await waitForTabLoad(created.id, 15000);
+        if (loaded) finalTab = loaded;
+      }
+
+      const finalUrl = finalTab?.url || destUrl;
+      const postClass = classifyUrlSecurity(finalUrl);
+      if (postClass.level !== "safe") {
+        const reason = `Redirected to restricted or sensitive page: ${postClass.reason}`;
+        await appendExecutionLog({
+          tool: toolName,
+          pack: packKey,
+          tabId: created.id ?? null,
+          url: finalUrl,
+          status: "blocked",
+          durationMs: Date.now() - startedAt,
+          reason,
+        });
+        sendRpcError(rpcId, RPC_ERRORS.FIREWALL_BLOCKED, `New tab landed on protected page: ${postClass.reason}`);
+        return;
+      }
+
+      // Auto-scope safe tabs opened directly by Harley into allowedTabIds
+      if (typeof created.id === "number") {
+        allowedTabIds.add(created.id);
+        await persistState(["allowedTabIds"]);
+        await broadcastBridgeStatus("tab_opened_authorized");
+      }
+
+      let hostLabel = finalUrl;
+      try {
+        hostLabel = new URL(finalUrl).hostname;
+      } catch {
+        // keep raw url
+      }
+
+      const result = {
+        opened: true,
+        authorized: true,
+        tabId: created.id,
+        windowId: finalTab?.windowId ?? created.windowId,
+        active: Boolean(finalTab?.active),
+        url: finalUrl,
+        title: finalTab?.title || "",
+        summary: `Opened & scoped tab #${created.id} (${hostLabel})`,
+      };
+      await appendExecutionLog({
+        tool: toolName,
+        pack: packKey,
+        tabId: created.id,
+        url: finalUrl,
+        status: "ok",
+        durationMs: Date.now() - startedAt,
+        summary: result.summary,
+      });
+      sendRpcResult(rpcId, result);
+      return;
+    }
+
+    if (toolName === "browser_close_tab") {
+      await pruneClosedTabs();
+      const targetTabId = Number(params.tabId);
+      if (!Number.isInteger(targetTabId)) {
+        const reason = "INVALID_PARAMS: browser_close_tab requires an integer 'tabId'.";
+        await appendExecutionLog({
+          tool: toolName,
+          pack: packKey,
+          tabId: params.tabId ?? null,
+          status: "error",
+          durationMs: Date.now() - startedAt,
+          reason,
+        });
+        sendRpcError(rpcId, RPC_ERRORS.INVALID_PARAMS, reason);
+        return;
+      }
+
+      if (!allowedTabIds.has(targetTabId)) {
+        const reason = `TAB_NOT_AUTHORIZED: Refusing to close tab #${targetTabId} because it is not in allowedTabIds.`;
+        await appendExecutionLog({
+          tool: toolName,
+          pack: packKey,
+          tabId: targetTabId,
+          status: "blocked",
+          durationMs: Date.now() - startedAt,
+          reason,
+        });
+        sendRpcError(rpcId, RPC_ERRORS.TAB_NOT_ALLOWED, reason);
+        return;
+      }
+
+      await chrome.tabs.remove(targetTabId);
+      allowedTabIds.delete(targetTabId);
+      sensitiveApprovedTabIds.delete(targetTabId);
+      await persistState(["allowedTabIds", "sensitiveApprovedTabIds"]);
+      await broadcastBridgeStatus("tab_closed");
+
+      const result = {
+        closed: true,
+        tabId: targetTabId,
+        remainingAuthorizedCount: allowedTabIds.size,
+        summary: `Closed authorized tab #${targetTabId}`,
+      };
+      await appendExecutionLog({
+        tool: toolName,
+        pack: packKey,
+        tabId: targetTabId,
+        status: "ok",
+        durationMs: Date.now() - startedAt,
+        summary: result.summary,
+      });
+      sendRpcResult(rpcId, result);
+      return;
+    }
+
     // All remaining tools operate on a single authorized tab
     const resolved = await resolveTargetTab(params.tabId);
     if (!resolved.ok) {
@@ -1457,15 +1697,19 @@ async function dispatchToolExecution(rpcId, toolName, params = {}) {
       return;
     }
 
-    // Content-script-backed tools
+    // Content-script-backed tools (11 content-scoped tools)
     const contentActionMap = {
       browser_a11y_snapshot: { action: "a11y_snapshot", label: "Scanning A11y Tree" },
+      browser_wait_for: { action: "wait_for", label: "Waiting For Element" },
       browser_click: { action: "click", label: "Clicking Element" },
       browser_type: { action: "type", label: "Typing Input" },
+      browser_select_option: { action: "select_option", label: "Selecting Option" },
+      browser_press_key: { action: "press_key", label: "Pressing Key" },
       browser_scroll: { action: "scroll", label: "Scrolling Page" },
       browser_extract_text: { action: "extract_text", label: "Extracting Text" },
       browser_extract_links: { action: "extract_links", label: "Clipping Links" },
       browser_page_metadata: { action: "page_metadata", label: "Reading Metadata" },
+      browser_extract_table: { action: "extract_table", label: "Extracting Table" },
     };
 
     const mapped = contentActionMap[toolName];

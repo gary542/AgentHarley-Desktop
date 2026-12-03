@@ -12,7 +12,12 @@ import {
   EgressPolicy,
   checkSsrf,
   scanDlpSecrets,
+  scanMemoryWrite,
   isValidLuhn,
+  MUTATION_INTENT_KEYWORDS,
+  sanitizeFilledFields,
+  isMutationIntent,
+  evaluateMutationGate,
   SupplyChainGuard,
   ToolRateAndLoopGuard,
   computeSha256,
@@ -428,5 +433,248 @@ describe('Layer 5: Hash-Chained Audit Ledger, Policy Presets & Unified FirewallE
     const status = fw.getStatus();
     assert.equal(status.auditIntegrity.valid, true);
     assert.ok(status.metrics.totalInspected >= 6);
+  });
+});
+
+describe('v2.0 Smart Two-Tier Autonomy Mutation Gate, Scheduled Playbook Fail-Safe & Memory DLP', () => {
+  it('allows Tier-1 autonomous read/navigation/search actions without pausing', () => {
+    const fw = createFirewall({ policyMode: 'balanced' });
+
+    const autonomousActions = [
+      { toolName: 'browser_navigate', targetUrl: 'https://docs.nodejs.org/api' },
+      { toolName: 'browser_a11y_snapshot', targetUrl: 'https://docs.nodejs.org/api' },
+      { toolName: 'browser_scroll', args: { y: 400 } },
+      { toolName: 'browser_extract_text', args: { selector: 'main' } },
+      { toolName: 'browser_extract_links', args: { maxLinks: 20 } },
+      { toolName: 'browser_extract_table', args: { selector: 'table' } },
+      { toolName: 'browser_wait_for', args: { selector: '.results' } },
+      { toolName: 'browser_list_tabs', args: {} },
+      { toolName: 'browser_open_tab', targetUrl: 'https://example.com', args: { url: 'https://example.com' } },
+      { toolName: 'browser_close_tab', args: { tabId: 42 } },
+      { toolName: 'browser_click', targetUrl: 'https://example.com', args: { label: 'Read More', selector: 'a.read-more' } },
+      { toolName: 'browser_type', targetUrl: 'https://example.com', args: { label: 'Search Docs', selector: 'input[type="search"]', text: 'how to send http request' } },
+      { toolName: 'browser_select_option', targetUrl: 'https://example.com', args: { label: 'Category', value: 'engineering' } },
+      { toolName: 'browser_press_key', targetUrl: 'https://example.com', args: { key: 'Enter', selector: 'input[type="search"]', label: 'Search' } },
+    ];
+
+    for (const act of autonomousActions) {
+      const res = fw.evaluateAction({
+        source: 'agent',
+        type: 'tool_call',
+        ...act,
+      });
+      assert.equal(res.verdict, VERDICTS.ALLOW, `Expected ALLOW for autonomous tool ${act.toolName}`);
+      assert.equal(res.approvalId, null);
+      assert.equal(res.mutationPreview, null);
+    }
+  });
+
+  it('pauses Tier-2 state-mutating clicks, submit selectors, and Enter-on-filled-form with DLP-redacted mutationPreview', () => {
+    const fw = createFirewall({ policyMode: 'balanced' });
+    assert.ok(MUTATION_INTENT_KEYWORDS.includes('submit'));
+    assert.ok(MUTATION_INTENT_KEYWORDS.includes('place order'));
+
+    // 1. Explicit isStateMutating + filledFields (including sensitive field label)
+    const submitRes = fw.evaluateAction({
+      source: 'agent',
+      type: 'tool_call',
+      toolName: 'browser_click',
+      targetUrl: 'https://forms.example.com/apply',
+      args: {
+        isStateMutating: true,
+        buttonLabel: 'Submit Application',
+        selector: '#apply-btn',
+        filledFields: [
+          { label: 'Full Name', value: 'Alex Rivera' },
+          { label: 'Email', value: 'alex@example.com' },
+          { label: 'Account Password', value: 'my-temp-pass-123' },
+        ],
+      },
+    });
+    assert.equal(submitRes.verdict, VERDICTS.REQUIRE_APPROVAL);
+    assert.equal(submitRes.riskScore, 65);
+    assert.ok(submitRes.approvalId);
+    assert.ok(submitRes.findings.some((f) => f.ruleId === 'L3B-MUTATION-SUBMIT-01'));
+    assert.ok(submitRes.mutationPreview);
+    assert.equal(submitRes.mutationPreview.buttonLabel, 'Submit Application');
+    assert.equal(submitRes.mutationPreview.domain, 'forms.example.com');
+    assert.equal(submitRes.mutationPreview.isScheduled, false);
+    assert.equal(submitRes.mutationPreview.filledFields.length, 3);
+    assert.equal(submitRes.mutationPreview.filledFields[0].value, 'Alex Rivera');
+    assert.equal(submitRes.mutationPreview.filledFields[2].value, '[REDACTED_SENSITIVE_FIELD]');
+
+    // Verify mutationPreview is also attached directly on the HITL approval ticket
+    const ticket = fw.getApproval(submitRes.approvalId);
+    assert.ok(ticket.mutationPreview);
+    assert.equal(ticket.mutationPreview.buttonLabel, 'Submit Application');
+    assert.equal(ticket.mutationPreview.domain, 'forms.example.com');
+
+    // Approve ticket -> retry with approvalId -> ALLOW
+    const approved = fw.resolveApproval(submitRes.approvalId, true, 'desktop-user');
+    assert.equal(approved.ok, true);
+    const retryRes = fw.evaluateAction({
+      source: 'agent',
+      type: 'tool_call',
+      toolName: 'browser_click',
+      targetUrl: 'https://forms.example.com/apply',
+      args: { isStateMutating: true, buttonLabel: 'Submit Application' },
+      approvalId: submitRes.approvalId,
+    });
+    assert.equal(retryRes.verdict, VERDICTS.ALLOW);
+
+    // 2. CSS submit selector detection without explicit flag
+    const selectorSubmit = fw.evaluateAction({
+      source: 'agent',
+      type: 'tool_call',
+      toolName: 'browser_click',
+      targetUrl: 'https://shop.example.com/cart',
+      args: { selector: 'button[type="submit"]', text: 'Continue' },
+    });
+    assert.equal(selectorSubmit.verdict, VERDICTS.REQUIRE_APPROVAL);
+    assert.ok(selectorSubmit.findings.some((f) => f.ruleId === 'L3B-MUTATION-SUBMIT-01'));
+
+    // 3. Keyword intent detection ('Place Order', 'Publish', 'Delete', 'Wire')
+    for (const label of ['Place Order', 'Publish Post', 'Delete Record', 'Send Wire Transfer', 'Authorize Payment']) {
+      const check = isMutationIntent('browser_click', { buttonLabel: label });
+      assert.equal(check.isMutating, true, `Expected mutation trigger for label "${label}"`);
+    }
+
+    // 4. Pressing Enter on a form with filled fields pauses with REQUIRE_APPROVAL
+    const enterFormRes = fw.evaluateAction({
+      source: 'agent',
+      type: 'tool_call',
+      toolName: 'browser_press_key',
+      targetUrl: 'https://forms.example.com/contact',
+      args: {
+        key: 'Enter',
+        selector: 'input[name="message"]',
+        filledFields: [{ label: 'Message', value: 'Hello team' }],
+      },
+    });
+    assert.equal(enterFormRes.verdict, VERDICTS.REQUIRE_APPROVAL);
+    assert.equal(enterFormRes.riskScore, 65);
+    assert.ok(enterFormRes.findings.some((f) => f.ruleId === 'L3B-MUTATION-SUBMIT-01'));
+
+    // 5. Direct sanitizeFilledFields redacts API keys & Luhn credit cards inside filledFields
+    const fakeKey = ['sk', 'proj', 'ABCDEF1234567890abcdefghij1234'].join('-');
+    const redactedFields = sanitizeFilledFields([
+      { label: 'Company', value: 'Acme Corp' },
+      { label: 'Notes', value: `Use key ${fakeKey} and card 4111 1111 1111 1111` },
+    ]);
+    assert.equal(redactedFields[0].value, 'Acme Corp');
+    assert.ok(!redactedFields[1].value.includes(fakeKey));
+    assert.ok(!redactedFields[1].value.includes('4111 1111 1111 1111'));
+    assert.ok(redactedFields[1].value.includes('[REDACTED_DLP-OPENAI-KEY]'));
+    assert.ok(redactedFields[1].value.includes('[REDACTED_CREDIT_CARD]'));
+  });
+
+  it('enforces Scheduled Playbook Fail-Safe Pause on unattended state-mutating actions and sensitive portals', () => {
+    const fw = createFirewall({ policyMode: 'balanced' });
+
+    // 1. Scheduled playbook hitting a state-mutating click
+    const schedClick = fw.evaluateAction({
+      source: 'playbook_scheduler',
+      type: 'tool_call',
+      toolName: 'browser_click',
+      targetUrl: 'https://crm.example.com/deals/42',
+      isScheduled: true,
+      args: {
+        buttonLabel: 'Confirm & Send Invoice',
+        filledFields: [{ label: 'Invoice Total', value: '$1,250.00' }],
+      },
+    });
+    assert.equal(schedClick.verdict, VERDICTS.REQUIRE_APPROVAL);
+    assert.ok(schedClick.approvalId);
+    assert.ok(
+      schedClick.reasons.some((r) =>
+        r.includes('[PlaybookFailSafe] Unattended scheduled run paused before state-mutating action')
+      ),
+      `Expected PlaybookFailSafe reason, got: ${JSON.stringify(schedClick.reasons)}`
+    );
+    assert.equal(schedClick.mutationPreview.isScheduled, true);
+
+    const schedTicket = fw.getApproval(schedClick.approvalId);
+    assert.equal(schedTicket.action.isScheduled, true);
+    assert.equal(schedTicket.mutationPreview.isScheduled, true);
+
+    // 2. Scheduled playbook navigating to a sensitive banking portal triggers Fail-Safe Pause
+    const schedSensitive = fw.evaluateAction({
+      source: 'playbook_scheduler',
+      type: 'tool_call',
+      toolName: 'browser_navigate',
+      targetUrl: 'https://secure.chase.com/web/auth/dashboard',
+    });
+    assert.equal(schedSensitive.verdict, VERDICTS.REQUIRE_APPROVAL);
+    assert.ok(
+      schedSensitive.reasons.some((r) =>
+        r.includes('[PlaybookFailSafe] Unattended scheduled run paused before state-mutating action')
+      )
+    );
+    assert.equal(schedSensitive.mutationPreview.isScheduled, true);
+
+    // 3. Direct evaluateMutationGate allows read-only scheduled actions on safe domains
+    const schedRead = evaluateMutationGate({
+      source: 'playbook_scheduler',
+      toolName: 'browser_extract_table',
+      targetUrl: 'https://status.example.com/metrics',
+      isScheduled: true,
+    });
+    assert.equal(schedRead.verdict, VERDICTS.ALLOW);
+    assert.equal(schedRead.requiresApproval, false);
+  });
+
+  it('blocks secrets/PII in scanMemoryWrite while allowing benign markdown preferences', () => {
+    const fw = createFirewall({ policyMode: 'balanced' });
+
+    const benignMemory = [
+      '# Harley Memory',
+      '',
+      '## Preferences',
+      '- Response format: concise Markdown with bullet points',
+      '- Note: Never store passwords or API keys in this file.',
+      '',
+      '## Form Fill Profile (Non-Sensitive Only)',
+      '- Name: Alex Rivera',
+      '- Company: Acme Labs',
+      '- Role: Staff Engineer',
+      '- Timezone: America/Los_Angeles',
+    ].join('\n');
+
+    const okRes = fw.scanMemoryWrite(benignMemory);
+    assert.equal(okRes.allowed, true);
+    assert.equal(okRes.blocked, false);
+    assert.equal(okRes.findings.length, 0);
+
+    // Construct synthetic secrets dynamically
+    const fakeOpenAi = ['sk', 'proj', 'ABCDEF1234567890abcdefghij1234'].join('-');
+    const fakeJwt = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U';
+    const fakePem = ['-----BEGIN ', 'RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAtest\n-----END ', 'RSA PRIVATE KEY-----'].join('');
+    const fakeSeed = 'abandon ability able about above absent absorb abstract absurd abuse access accident';
+
+    const badPayloads = [
+      { name: 'OpenAI API key', content: `## Notes\nMy key: ${fakeOpenAi}` },
+      { name: 'JWT token', content: `## Notes\nAuth: ${fakeJwt}` },
+      { name: 'PEM private key', content: `## Notes\n${fakePem}` },
+      { name: 'Luhn credit card', content: `## Billing\nCard: 4111-1111-1111-1111` },
+      { name: 'BIP-39 seed phrase', content: `## Wallet\n${fakeSeed}` },
+      { name: 'Explicit password line', content: `## Accounts\n- password: SuperSecretValue99!` },
+      { name: 'Explicit SSN line', content: `## Tax\nssn: 123-45-6789` },
+      { name: 'Explicit CVV line', content: `## Card\ncvv: 842` },
+    ];
+
+    for (const sample of badPayloads) {
+      const scan = scanMemoryWrite(sample.content);
+      assert.equal(scan.allowed, false, `Expected scanMemoryWrite to block ${sample.name}`);
+      assert.equal(scan.blocked, true);
+      assert.ok(scan.findings.length >= 1, `Expected findings for ${sample.name}`);
+      assert.ok(scan.redactedText.includes('[REDACTED'), `Expected redactedText for ${sample.name}`);
+
+      // Also verify engine method blocks and records tamper-evident audit entry
+      const engScan = fw.scanMemoryWrite(sample.content);
+      assert.equal(engScan.allowed, false);
+      assert.ok(engScan.auditEntryId);
+    }
+
+    assert.equal(fw.verifyAuditIntegrity().valid, true);
   });
 });

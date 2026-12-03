@@ -78,7 +78,7 @@ export class BridgeHub extends EventEmitter {
       id: clientId,
       type: 'chrome-extension',
       name: meta.name || 'Harley Chrome Extension',
-      version: meta.version || '1.0.0',
+      version: meta.version || '2.0.0',
       socket,
       connectedAt: new Date().toISOString(),
       lastSeenAt: new Date().toISOString(),
@@ -91,13 +91,19 @@ export class BridgeHub extends EventEmitter {
         'browser_a11y_snapshot',
         'browser_click',
         'browser_type',
+        'browser_select_option',
+        'browser_press_key',
+        'browser_wait_for',
         'browser_scroll',
         'browser_extract_text',
+        'browser_extract_links',
+        'browser_extract_table',
+        'browser_page_metadata',
         'browser_screenshot',
         'browser_list_tabs',
         'browser_switch_tab',
-        'browser_extract_links',
-        'browser_page_metadata',
+        'browser_open_tab',
+        'browser_close_tab',
       ],
     };
 
@@ -109,7 +115,7 @@ export class BridgeHub extends EventEmitter {
       method: 'bridge.welcome',
       params: {
         clientId,
-        gatewayVersion: '1.0.0',
+        gatewayVersion: '2.0.0',
         timestamp: new Date().toISOString(),
       },
     });
@@ -132,7 +138,7 @@ export class BridgeHub extends EventEmitter {
       id: clientId,
       type: 'desktop-browser',
       name: meta.name || 'Harley Built-In Browser',
-      version: meta.version || '1.0.0',
+      version: meta.version || '2.0.0',
       socket,
       connectedAt: new Date().toISOString(),
       lastSeenAt: new Date().toISOString(),
@@ -145,10 +151,19 @@ export class BridgeHub extends EventEmitter {
         'browser_a11y_snapshot',
         'browser_click',
         'browser_type',
+        'browser_select_option',
+        'browser_press_key',
+        'browser_wait_for',
         'browser_scroll',
         'browser_extract_text',
+        'browser_extract_links',
+        'browser_extract_table',
+        'browser_page_metadata',
+        'browser_screenshot',
         'browser_list_tabs',
         'browser_switch_tab',
+        'browser_open_tab',
+        'browser_close_tab',
       ],
     };
 
@@ -378,7 +393,8 @@ export class BridgeHub extends EventEmitter {
     const target = options.target || params.target || 'auto';
     const source = options.source || 'agent';
     const skillId = options.skillId || (target === 'desktop' ? 'builtin-browser-ops' : 'chrome-bridge-navigator');
-    const targetUrl = params.url || params.targetUrl || undefined;
+    const targetUrl = params.url || params.targetUrl || options.targetUrl || undefined;
+    const isScheduled = Boolean(options.isScheduled || source === 'playbook_scheduler');
 
     // 1. Mandatory Harley Agent Firewall check BEFORE executing any browser tool
     let firewallResult = { verdict: 'ALLOW', riskScore: 0, reasons: [] };
@@ -392,6 +408,8 @@ export class BridgeHub extends EventEmitter {
         content: typeof params.text === 'string' ? params.text : JSON.stringify(params),
         skillId,
         approvalId: options.bypassApprovalId || null,
+        sessionId: options.sessionId || null,
+        isScheduled,
       });
 
       if (firewallResult.verdict === 'BLOCK') {
@@ -415,6 +433,7 @@ export class BridgeHub extends EventEmitter {
       }
 
       if (firewallResult.verdict === 'REQUIRE_APPROVAL' && !options.bypassApprovalId) {
+        const mutationPreview = firewallResult.mutationPreview || null;
         this._recordExecution({
           toolName,
           target,
@@ -423,6 +442,7 @@ export class BridgeHub extends EventEmitter {
           riskScore: firewallResult.riskScore,
           approvalId: firewallResult.approvalId,
           reasons: firewallResult.reasons,
+          mutationPreview,
           durationMs: Date.now() - startedAt,
         });
         return {
@@ -432,6 +452,7 @@ export class BridgeHub extends EventEmitter {
           approvalId: firewallResult.approvalId,
           riskScore: firewallResult.riskScore,
           reasons: firewallResult.reasons,
+          mutationPreview,
           firewall: firewallResult,
         };
       }

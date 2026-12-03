@@ -2,28 +2,44 @@
   <img src="./assets/harley-logo-512.png" alt="AgentHarley Robot with Claw Hands Icon" width="180" />
 </p>
 
-<h1 align="center">AgentHarley</h1>
+<h1 align="center">AgentHarley v2.0</h1>
 
 <p align="center">
   <strong>Local-First Autonomous Desktop AI Agent Platform (OpenClaw-Inspired)</strong><br/>
-  Built-In Multi-Tab Browser · Chrome Extension Bridge · 5-Layer Agent Firewall · Frontier &amp; Free Model Hub · Android Voice &amp; Push Companion
+  18-Step Multi-Turn Web Autonomy · Smart Two-Tier HITL · 17 React-Safe Browser Tools · SQLite + DLP Memory · Playbooks &amp; Research Exports · Android Voice &amp; Push Companion
 </p>
 
 <p align="center">
+  <img src="https://img.shields.io/badge/Release-v2.0.0%20Upgraded%20from%20v1.0-F59E0B?style=flat-square&logoColor=0C0D10" alt="AgentHarley v2.0.0" />
   <img src="https://img.shields.io/badge/Runtime-Node.js%2022%2B%20ESM-F59E0B?style=flat-square&logo=node.js&logoColor=0C0D10" alt="Node.js 22+ ESM" />
   <img src="https://img.shields.io/badge/Core%20Dependencies-Zero-10B981?style=flat-square" alt="Zero Core Dependencies" />
-  <img src="https://img.shields.io/badge/Security-5--Layer%20Agent%20Firewall-EF4444?style=flat-square" alt="5-Layer Agent Firewall" />
-  <img src="https://img.shields.io/badge/Extension-Chrome%20MV3%20Bridge-FBBF24?style=flat-square&logo=googlechrome&logoColor=0C0D10" alt="Chrome MV3 Bridge" />
-  <img src="https://img.shields.io/badge/Mobile-Android%20APK%20%2B%20PWA-D97706?style=flat-square&logo=android&logoColor=0C0D10" alt="Android APK + PWA" />
+  <img src="https://img.shields.io/badge/Security-5--Layer%20Firewall%20%2B%20Smart%20HITL-EF4444?style=flat-square" alt="5-Layer Agent Firewall" />
+  <img src="https://img.shields.io/badge/Skills-6%2F6%20SHA--256%20Verified-10B981?style=flat-square" alt="6/6 SHA-256 Verified Skills" />
+  <img src="https://img.shields.io/badge/Extension-Chrome%20MV3%20(17%20Tools)-FBBF24?style=flat-square&logo=googlechrome&logoColor=0C0D10" alt="Chrome MV3 Bridge" />
+  <img src="https://img.shields.io/badge/Mobile-Android%20APK%20%2B%20PWA%20v2.0-D97706?style=flat-square&logo=android&logoColor=0C0D10" alt="Android APK + PWA v2.0" />
 </p>
+
+---
+
+> ### ⚡ Upgraded to v2.0 — What's New Since v1.0
+> **AgentHarley v2.0** transforms Harley from a single-round assistant into a persistent, multi-step autonomous web agent with **Smart Two-Tier Autonomy**, **17 React/SPA-safe browser tools**, **Hybrid SQLite WAL + DLP-protected editable `memory.md`**, **saveable Fail-Safe Playbooks**, and **structured Markdown/CSV/JSON Research Exports** — while preserving **zero third-party runtime dependencies** across all core packages.
+
+| Capability | AgentHarley v1.0 | **AgentHarley v2.0 (Upgraded)** |
+| :--- | :--- | :--- |
+| **Autonomous ReAct Loop** | `1-round execution` | **Up to 18-step multi-turn autonomous browser workflows** with live step telemetry & mid-loop HITL resume |
+| **Form & Action Safety** | `URL/Prompt checks` | **Smart Two-Tier Autonomy** (autonomous research & drafting, **1-click HITL filled-field preview** before `Submit` / `Send` / `Post` / `Pay` / `Delete`) |
+| **Browser Tools (Chrome Bridge + Electron)** | `11 tools` | **17 React/SPA-safe tools** (`browser_select_option`, `browser_press_key`, `browser_wait_for`, `browser_open_tab`, `browser_close_tab`, `browser_extract_table` + `research_export`) |
+| **Persistence & Memory** | `In-memory (reset on restart)` | **Hybrid SQLite WAL** (`.harley-data/harley.db`) + **DLP-protected editable `memory.md`** + **persistent Android pairing** |
+| **Automations & Research** | `One-off prompts` | **1-click Saveable Playbooks**, **Fail-Safe Scheduled Runs** (auto-pause + Mobile Push), & **Markdown/CSV/JSON Research Exports** |
+| **Skills & Security** | `5 verified skills` | **6/6 SHA-256 verified skills** (`+ playbook-automator`) + **Memory DLP Guard** + **0 Dependabot alerts** |
 
 ---
 
 ## What Is AgentHarley?
 
-**AgentHarley** ("Harley") is a local-first, security-hardened personal AI agent platform built in the spirit of **OpenClaw**. Designed in a **Charcoal & Molten Amber** interface with dynamic fade transitions, Harley gives you a desktop command center with its own **Built-In Multi-Tab Browser**, bridges modular tools directly into your daily Chrome browser via a **Manifest V3 Extension**, lets you dispatch tasks from your **Android phone via voice notes** and receive **real-time push notifications**, and routes across **all Frontier APIs, existing CLI subscriptions, and Free/Local models**—all guarded by a deterministic **5-Layer Agent Firewall**.
+**AgentHarley v2.0** ("Harley") is a local-first, security-hardened personal AI agent platform built in the spirit of **OpenClaw**. Designed in a **Charcoal & Molten Amber** interface with dynamic fade transitions, Harley gives you a desktop command center with its own **Built-In Multi-Tab Browser**, bridges **17 modular React/SPA-safe tools** directly into your daily Chrome browser via a **Manifest V3 Extension**, persists sessions, Playbooks, and DLP-guarded `memory.md` in **Hybrid SQLite WAL**, lets you trigger Playbooks and dispatch tasks from your **Android phone via voice notes** with **real-time push notifications**, and routes multi-turn tool calls across **all Frontier APIs, existing CLI subscriptions, and Free/Local models**—all guarded by a deterministic **5-Layer Agent Firewall**.
 
-Core runtime packages (`@harley/shared`, `@harley/firewall`, `@harley/models`, `@harley/gateway`) use **pure Node.js 22+/23 ESM with zero third-party runtime dependencies**, minimizing supply-chain attack surface and booting instantly.
+Core runtime packages (`@harley/shared`, `@harley/storage`, `@harley/firewall`, `@harley/models`, `@harley/gateway`) use **pure Node.js 22+/23 ESM with zero third-party runtime dependencies**, minimizing supply-chain attack surface and booting instantly.
 
 ---
 
@@ -39,7 +55,7 @@ Core runtime packages (`@harley/shared`, `@harley/firewall`, `@harley/models`, `
   </tr>
   <tr>
     <td><img src="./docs/snapshots/03-desktop-model-hub.png" alt="Frontier, Subscription and Free Model Hub" /><br/><sub><b>Model Hub (Frontier APIs · Subscriptions · Free &amp; Local)</b></sub></td>
-    <td><img src="./docs/snapshots/04-desktop-bridge-skills.png" alt="Chrome Extension Bridge and SHA-256 Skills" /><br/><sub><b>Chrome Extension Bridge &amp; 5/5 SHA-256 Verified Skills</b></sub></td>
+    <td><img src="./docs/snapshots/04-desktop-bridge-skills.png" alt="Chrome Extension Bridge and SHA-256 Skills" /><br/><sub><b>Chrome Extension Bridge &amp; 6/6 SHA-256 Verified Skills</b></sub></td>
   </tr>
   <tr>
     <td><img src="./docs/snapshots/05-desktop-android-pairing.png" alt="Android Companion QR Pairing" /><br/><sub><b>Android Voice &amp; Push Pairing (HMAC-SHA256 QR)</b></sub></td>
@@ -58,11 +74,12 @@ Core runtime packages (`@harley/shared`, `@harley/firewall`, `@harley/models`, `
 
 ```mermaid
 flowchart LR
-    M["Android APK / Mobile PWA<br/>(Voice Notes & Push)"] <-->|"HTTP + /ws/mobile + SSE"| G["Harley Core Gateway<br/>(127.0.0.1:4789)"]
-    D["Desktop App & Built-In Browser<br/>(Electron / Web Studio)"] <-->|"REST + /ws/desktop"| G
-    G <-->|"5-Layer Inspection & HITL"| F["Agent Firewall<br/>(Prompt, Red-Lines, SSRF, DLP, Ledger)"]
-    G <-->|"STT & Task Failover Routing"| L["Model Hub<br/>(Frontier, Subscriptions, Free, Local)"]
-    G <-->|"Authenticated JSON-RPC (/ws/bridge)"| C["Chrome MV3 Extension Bridge<br/>(Scoped Tabs & A11y Tree)"]
+    M["Android APK / Mobile PWA v2.0<br/>(Voice, Quick Playbooks & Smart HITL)"] <-->|"HTTP + /ws/mobile + SSE"| G["Harley v2.0 Core Gateway<br/>(18-Step ReAct, Playbooks & Scheduler)"]
+    D["Desktop Studio & Built-In Browser<br/>(Electron / Web Studio · 8 Workspaces)"] <-->|"REST + /ws/desktop"| G
+    G <-->|"SQLite WAL + DLP memory.md"| S["Hybrid Storage<br/>(.harley-data/harley.db & exports)"]
+    G <-->|"5-Layer Inspection & Smart Two-Tier HITL"| F["Agent Firewall v2.0<br/>(Prompt, Red-Lines, Mutation Gate, DLP, Ledger)"]
+    G <-->|"Multi-Turn Tool Calling & STT"| L["Model Hub v2.0<br/>(Frontier, Subscriptions, Free, Local)"]
+    G <-->|"Authenticated JSON-RPC (/ws/bridge)"| C["Chrome MV3 Extension Bridge<br/>(17 React-Safe Tools & Scoped Tabs)"]
 ```
 
 For an in-depth process-by-process breakdown with Mermaid flowcharts for each subsystem, see **[docs/BUILD_BRIEF.md](./docs/BUILD_BRIEF.md)**. For the complete **5-Layer Agent Firewall** architecture, engineering process, bespoke blueprints, and red-team benchmarks, read the **[AgentHarley Firewall Whitepaper](./Firewall%20whitepaper.md)**.
@@ -72,36 +89,42 @@ For an in-depth process-by-process breakdown with Mermaid flowcharts for each su
 ## Key Features
 
 ### 1. Desktop App & Built-In Multi-Tab Browser (`desktop-app/`)
-- **Hardened Electron Shell** (`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, strict CSP, isolated `persist:harley-browser` partition, dangerous URL scheme blocking) **plus** an instant zero-install Node.js web launcher (`npm run desktop`).
-- **Split-View Command Center + Built-In Browser:** Chat & Android voice feed side-by-side with a multi-tab browser featuring Back/Forward/Reload, Security Shield trust badges, compact Accessibility (`a11y`) Tree Inspector drawer, and a live glowing amber **"Harley Active"** overlay pill with one-click pause/reclaim.
-- **Six Integrated Workspaces:** Command Center + Browser, Agent Firewall Shield, Model Hub, Chrome Extension Bridge & Skills Registry, Android Voice & Push Pairing (with scannable QR code), and Governance Docs Viewer.
+- **Hardened Electron Shell** (`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, strict CSP, isolated `persist:harley-browser` partition, dangerous URL scheme blocking, full `<webview>` DOM injection for all 17 v2.0 tools) **plus** an instant zero-install Node.js web launcher (`npm run desktop`).
+- **Split-View Command Center + Built-In Browser:** Live **18-step execution timeline**, 1-click **Save as Playbook** & **Export (`.md`/`.csv`/`.json`)** actions, Two-Tier Form-Submit HITL preview cards, Back/Forward/Reload, Security Shield trust badges, compact Accessibility (`a11y`) Tree Inspector drawer, and a live glowing amber **"Harley Active"** overlay pill with one-click pause/reclaim.
+- **Eight Integrated Workspaces:** Command Center + Browser, Agent Firewall Shield, Model Hub, Chrome Extension Bridge & Skills Registry (17 tools & 6/6 verified skills), **Playbooks & Scheduler**, **Memory (`memory.md`) & Research Exports**, Android Voice & Push Pairing (with scannable QR code), and Governance Docs Viewer.
 
 ### 2. Chrome Extension Bridge (`chrome-extension/`)
 - **Loadable Chrome Manifest V3 Extension** connecting to Harley over authenticated loopback WebSockets (`ws://127.0.0.1:4789/ws/bridge`).
-- **Four Modular Tool Packs:**
-  - *Navigator:* `browser_navigate`, `browser_list_tabs`, `browser_switch_tab`
-  - *A11y Vision:* `browser_a11y_snapshot` (OpenClaw-style compact `[ref=eN]` accessibility trees), `browser_screenshot`
-  - *DOM Action:* `browser_click`, `browser_type`, `browser_scroll`, `browser_extract_text`
-  - *Research Clipper:* `browser_extract_links`, `browser_page_metadata`
+- **17 Modular React/SPA-Safe Browser Tools across Four Packs:**
+  - *Navigator & Tabs:* `browser_navigate`, `browser_list_tabs`, `browser_switch_tab`, `browser_open_tab`, `browser_close_tab`
+  - *A11y Vision & Sync:* `browser_a11y_snapshot` (OpenClaw-style compact `[ref=eN]` accessibility trees), `browser_screenshot`, `browser_wait_for`
+  - *React-Safe DOM Action:* `browser_click` (with submit-intent inspection), `browser_type` (React/Vue native value setter + input/change events), `browser_select_option`, `browser_press_key`, `browser_scroll`, `browser_extract_text`
+  - *Research Clipper:* `browser_extract_links`, `browser_extract_table`, `browser_page_metadata` *(paired with gateway `research_export` for `.md` / `.csv` / `.json` downloads)*
 - **Strict Tab Scoping & Safety:** Explicit per-tab opt-in (`"Allow Harley on this tab"`), automatic refusal on `chrome://` and banking/password-manager domains, password/payment input blocking, Shadow DOM amber activity pill, and a one-click **Emergency Pause / Kill Switch**.
 
-### 3. 5-Layer Agent Firewall (`packages/firewall/`)
-Every user prompt, voice transcript, tool call, target URL, untrusted DOM snapshot, and skill file is inspected before execution:
+### 3. 5-Layer Agent Firewall & Smart Two-Tier Autonomy (`packages/firewall/`)
+Every user prompt, voice transcript, tool call, target URL, untrusted DOM snapshot, memory edit, and skill file is inspected before execution:
 1. **Prompt & Indirect DOM Injection Guard:** Detects instruction overrides, role spoofing, jailbreaks, zero-width/BiDi Unicode smuggling, hidden DOM comments, and Base64/Hex obfuscation, returning sanitized content.
 2. **Behavioral Red Lines (Hard Stops):** Unconditionally blocks destructive shell inputs (`rm -rf`, `mkfs`, fork bombs), credential theft (`~/.ssh`, `/etc/shadow`, `.env`, seed phrases), unauthorized persistence (`crontab`, `LaunchAgents`, `systemd`), and dangerous schemes (`javascript:`, `file://`, `data:text/html`).
-3. **Egress Policy, SSRF Guard & Outbound DLP:** Enforces domain allowlists/denylists, auto-pauses on banking/auth/password-manager portals for human approval, blocks cloud metadata (`169.254.169.254`) and RFC1918 SSRF, and redacts leaked API keys, JWTs, PEM keys, and Luhn credit card numbers.
-4. **Supply-Chain Integrity & Circuit Breaker:** Verifies SHA-256 digests of every loaded `SKILL.md` against `skills/hashes.json`, rejects wildcard capability scopes, and enforces per-tool sliding-window rate limits + infinite-loop circuit breaking.
-5. **Hash-Chained Audit Ledger & HITL Queue:** Records every verdict in a tamper-evident SHA-256 hash chain and lets you **Approve / Deny** paused actions from either Desktop or Android.
+3. **Smart Two-Tier Autonomy, Egress Policy, SSRF Guard & Memory DLP:** Allows autonomous research, navigation, and non-sensitive drafting while **automatically pausing** before state-mutating submissions (`Submit`, `Send`, `Post`, `Publish`, `Pay`, `Checkout`, `Delete`, `Transfer`, `Approve`) or scheduled-run mutations with a DLP-redacted **`mutationPreview`** (target button label, domain, and filled fields). Also blocks cloud metadata (`169.254.169.254`) / RFC1918 SSRF and blocks secrets from ever being saved into `.harley-data/memory.md` (`scanMemoryWrite`).
+4. **Supply-Chain Integrity & Circuit Breaker:** Verifies SHA-256 digests of all **6/6** loaded `SKILL.md` manifests against `skills/hashes.json`, rejects wildcard capability scopes, and enforces per-tool sliding-window rate limits + infinite-loop circuit breaking.
+5. **Hash-Chained Audit Ledger & HITL Queue:** Records every verdict in a tamper-evident SHA-256 hash chain and lets you **Approve / Deny** paused actions (with automatic mid-loop resume!) from either Desktop or Android.
 
 ### 4. Frontier, Subscription & Free Model Hub (`packages/models/`)
+- **True Multi-Turn Native Tool-Calling:** Preserves full multi-turn `tool_calls` / `tool_use` / `functionCall` + `tool_result` / `functionResponse` histories across OpenAI-compatible, Anthropic, Google Gemini, and the upgraded deterministic `harley-local-core` fallback planner.
 - **Frontier APIs:** OpenAI (`gpt-5`, `gpt-4.1`, `o3`, `o4-mini`, `gpt-4o`, `whisper-1`), Anthropic (`claude-opus-4`, `claude-sonnet-4`, `claude-3.7-sonnet`, `claude-3.5-haiku`), Google Gemini (`gemini-2.5-pro`, `gemini-2.5-flash`), xAI (`grok-3`, `grok-3-mini`), DeepSeek (`deepseek-reasoner`, `deepseek-chat`), Mistral (`mistral-large`, `codestral`), Perplexity (`sonar-pro`).
 - **Existing Subscription Bridges:** Auto-detects authenticated local CLI & Copilot subscriptions (`claude`, `codex`, `gemini`, `gh` / GitHub Copilot) without extra API billing when opted in.
 - **Free & Local Models:** Google Gemini Free Tier, Groq Free Tier (Llama 3.3 70B, DeepSeek-R1-Distill, plus free `whisper-large-v3-turbo` voice transcription), OpenRouter `:free` catalog, GitHub Models Free, Cerebras Free, Hugging Face Free, auto-discovered **Ollama** (`:11434`) & **LM Studio** (`:1234`), and the built-in zero-key **`harley-local-core`** deterministic fallback engine.
 - **Encrypted Secret Vault:** API keys are stored encrypted at rest using **AES-256-GCM** in `.harley-data/vault.enc` (gitignored) with environment-variable fallback and zero plaintext logging.
 
-### 5. Android Voice & Push Companion (`android-app/` & `mobile-web/`)
-- **Native Android App (`com.harley.companion`):** Kotlin + Jetpack Compose Material 3 app with Charcoal & Amber styling, AAC/M4A voice-note recording with live waveform, 6-digit pairing + HMAC-SHA256 signing, and a persistent foreground WebSocket service (`HarleyPushService`) delivering high-priority Android Push Notifications with inline **Approve / Deny** Firewall buttons—no paid cloud relay required over LAN or Tailscale.
-- **Instant Mobile Companion PWA (`/mobile`):** Served directly by the Gateway with browser `MediaRecorder` voice capture, WebSocket + SSE real-time push notifications, and Firewall HITL approval cards so you can connect from Android immediately before compiling the `.apk`.
+### 5. Android Voice & Push Companion v2.0 (`android-app/` & `mobile-web/`)
+- **Native Android App (`com.harley.companion` v2.0.0):** Kotlin + Jetpack Compose Material 3 app with Charcoal & Amber styling, AAC/M4A voice-note recording with live waveform, persistent 6-digit pairing + HMAC-SHA256 signing (survives Gateway restarts!), and a persistent foreground WebSocket service (`HarleyPushService`) delivering high-priority Android Push Notifications with inline **Approve / Deny** Firewall buttons—no paid cloud relay required over LAN or Tailscale.
+- **Instant Mobile Companion PWA v2.0 (`/mobile`):** Served directly by the Gateway with browser `MediaRecorder` voice capture, **1-tap Quick Playbooks strip** (`GET /api/playbooks` & `POST /api/playbooks/:id/run`), WebSocket + SSE real-time push notifications, and **Smart Two-Tier HITL Mutation Preview** approval cards (displaying target button label, domain, `SCHEDULED RUN` fail-safe badge, and filled-field key-value table right above Approve/Deny).
+
+### 6. Hybrid Persistence, Playbooks & Research Exports (`packages/storage/` & `packages/gateway/`)
+- **Hybrid SQLite WAL Storage (`.harley-data/harley.db`):** Zero-dependency `node:sqlite` WAL store (with transparent JSONL fallback) persisting chat sessions, multi-step traces, paired Android devices, mobile push history, Playbooks, run history, and Research Exports across restarts.
+- **DLP-Protected Editable Memory (`.harley-data/memory.md`):** Human-editable Markdown profile for preferences and form-fill context, scanned by `firewall.scanMemoryWrite()` so API keys, passwords, JWTs, or credit cards are rejected before save.
+- **Saveable Playbooks & Fail-Safe Scheduler:** Turn any successful multi-step run into a 1-click Playbook, trigger it from Desktop or Mobile, or schedule recurring runs with mandatory **Fail-Safe Pause + Mobile Push** before any state-mutating submit.
 
 ---
 
@@ -185,10 +208,10 @@ export GITHUB_TOKEN="your-pat"          # GitHub Models Free + Copilot
 ## Verification & Security Audits
 
 ```bash
-# Run the full 52-test unit, integration & red-team security suite
+# Run the full unit, integration & red-team security suite
 npm test
 
-# Verify SHA-256 baseline digests for all built-in SKILL.md manifests
+# Verify SHA-256 baseline digests for all 6/6 built-in SKILL.md manifests
 npm run audit:security
 ```
 
@@ -201,20 +224,21 @@ AgentHarley/
 ├── assets/                   # AgentHarley Robot-with-Claw-Hands PNG & SVG icons
 ├── bestpractices.md          # Local-first operational & engineering best practices
 ├── security.md               # 5-layer Agent Firewall & transport security specification
-├── skills.md                 # OpenClaw-compatible SKILL.md format & built-in catalog
+├── skills.md                 # OpenClaw-compatible SKILL.md format, 17 v2.0 tools & 6-skill catalog
 ├── docs/BUILD_BRIEF.md       # Process-by-process engineering brief & Mermaid diagrams
-├── skills/                   # 5 built-in SKILL.md packages + pinned SHA-256 hashes.json
+├── skills/                   # 6 built-in SKILL.md packages (+ playbook-automator) & pinned hashes.json
 ├── packages/
 │   ├── shared/               # Zero-dep JSON-RPC protocol, AES-256-GCM/HMAC crypto, YAML parser, WS
-│   ├── firewall/             # 5-layer Agent Firewall, HITL queue & hash-chained audit ledger
-│   ├── models/               # Frontier, subscription & free model catalog, vault & failover router
-│   └── gateway/              # Unified HTTP/WS/SSE Gateway, Bridge Hub, Mobile Relay & Orchestrator
-├── chrome-extension/         # Loadable Chrome Manifest V3 Extension Bridge
-├── desktop-app/              # Electron Desktop App + Built-In Multi-Tab Browser + web launcher
-├── android-app/              # Native Kotlin + Jetpack Compose Android APK project
-├── mobile-web/               # Installable Mobile Companion PWA served at /mobile
+│   ├── storage/              # Hybrid SQLite WAL (.harley-data/harley.db) + JSONL fallback + memory.md
+│   ├── firewall/             # 5-layer Agent Firewall, Smart Two-Tier HITL, Memory DLP & audit ledger
+│   ├── models/               # Multi-turn tool calling, Frontier/Sub/Free model catalog, vault & router
+│   └── gateway/              # Unified HTTP/WS/SSE Gateway, 18-Step ReAct, Playbooks, Scheduler & Exports
+├── chrome-extension/         # Loadable Chrome Manifest V3 Extension Bridge (17 React-safe tools)
+├── desktop-app/              # Electron Desktop App + Built-In Multi-Tab Browser + web launcher (8 views)
+├── android-app/              # Native Kotlin + Jetpack Compose Android APK project (v2.0.0)
+├── mobile-web/               # Installable Mobile Companion PWA v2.0 served at /mobile
 ├── .github/workflows/        # Automated GitHub Actions Android APK build workflow
-└── tests/                    # End-to-end & red-team security test suite
+└── tests/                    # End-to-end, persistence & red-team security test suite
 ```
 
 ### Governance Documents

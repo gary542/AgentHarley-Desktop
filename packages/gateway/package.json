@@ -1,7 +1,7 @@
 {
   "name": "@harley/gateway",
-  "version": "1.0.0",
-  "description": "Harley Core Gateway, Agent Orchestrator, Chrome Extension Bridge, Skill Registry & Android Mobile Relay",
+  "version": "2.0.0",
+  "description": "Harley v2.0 Core Gateway, Multi-Step ReAct Orchestrator, Playbook Scheduler, Chrome Extension Bridge, Skill Registry & Android Mobile Relay",
   "type": "module",
   "main": "src/index.mjs",
   "exports": {
@@ -10,11 +10,12 @@
     "./bridge-hub": "./src/bridge-hub.mjs",
     "./mobile-relay": "./src/mobile-relay.mjs",
     "./skill-registry": "./src/skill-registry.mjs",
-    "./agent-orchestrator": "./src/agent-orchestrator.mjs"
+    "./agent-orchestrator": "./src/agent-orchestrator.mjs",
+    "./playbook-scheduler": "./src/playbook-scheduler.mjs"
   },
   "scripts": {
-    "start": "node src/index.mjs",
-    "test": "node --test test/gateway.test.mjs"
+    "start": "node --experimental-sqlite src/index.mjs",
+    "test": "node --experimental-sqlite --test test/gateway.test.mjs"
   },
   "engines": {
     "node": ">=22.0.0"

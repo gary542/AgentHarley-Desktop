@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "algorithm": "sha256",
-  "generatedAt": "2026-11-30T14:24:12.767Z",
+  "generatedAt": "2026-12-03T10:19:21.362Z",
   "skills": {
     "builtin-browser-ops": {
       "path": "skills/builtin-browser-ops/SKILL.md",
@@ -22,6 +22,11 @@
       "path": "skills/mobile-voice-messenger/SKILL.md",
       "sha256": "8df7637c29ede856a356fe76fb96567e7624260f66685016703392dcb2bb0f8d",
       "bytes": 2106
+    },
+    "playbook-automator": {
+      "path": "skills/playbook-automator/SKILL.md",
+      "sha256": "821b7a1db29f597a866786b3f73011aeb755549a03fdbefe526299151f4f043c",
+      "bytes": 3488
     },
     "research-extractor": {
       "path": "skills/research-extractor/SKILL.md",

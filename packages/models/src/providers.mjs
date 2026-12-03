@@ -68,6 +68,246 @@ function normalizeToolsForGemini(tools = []) {
   ];
 }
 
+function stringifyContent(val) {
+  if (val == null) return '';
+  return typeof val === 'string' ? val : JSON.stringify(val);
+}
+
+function getMessageToolCalls(m) {
+  const list = Array.isArray(m?.toolCalls)
+    ? m.toolCalls
+    : Array.isArray(m?.tool_calls)
+      ? m.tool_calls
+      : [];
+  return list.filter(Boolean).map((tc, idx) => {
+    const fnName = tc.function?.name || tc.name || `tool_${idx}`;
+    const rawArgs =
+      tc.function?.arguments !== undefined
+        ? tc.function.arguments
+        : tc.arguments !== undefined
+          ? tc.arguments
+          : tc.input !== undefined
+            ? tc.input
+            : tc.args !== undefined
+              ? tc.args
+              : {};
+    return {
+      id: tc.id || `call_${idx}`,
+      name: fnName,
+      argumentsObj: safeJsonParse(rawArgs),
+      argumentsJson: typeof rawArgs === 'string' ? rawArgs : JSON.stringify(rawArgs ?? {}),
+    };
+  });
+}
+
+/**
+ * Format multi-turn conversation messages for OpenAI-compatible Chat Completions API.
+ * Preserves assistant `tool_calls` arrays and `role: 'tool'` messages with `tool_call_id`.
+ */
+export function formatMessagesForOpenAI(messages = []) {
+  return (messages || []).map((m) => {
+    if (m.role === 'tool') {
+      const out = {
+        role: 'tool',
+        tool_call_id: m.toolCallId || m.tool_call_id || 'call_0',
+        content: stringifyContent(m.content),
+      };
+      if (m.name) out.name = m.name;
+      return out;
+    }
+
+    if (m.role === 'assistant') {
+      const calls = getMessageToolCalls(m);
+      if (calls.length > 0) {
+        const text = stringifyContent(m.content);
+        return {
+          role: 'assistant',
+          content: text || null,
+          tool_calls: calls.map((tc) => ({
+            id: tc.id,
+            type: 'function',
+            function: {
+              name: tc.name,
+              arguments: tc.argumentsJson,
+            },
+          })),
+        };
+      }
+    }
+
+    return {
+      role: m.role,
+      content: stringifyContent(m.content),
+    };
+  });
+}
+
+/**
+ * Format multi-turn conversation messages for Anthropic Messages API (`/v1/messages`).
+ * Converts assistant `toolCalls` into `tool_use` content blocks and `role: 'tool'` messages
+ * into `user` messages containing `tool_result` blocks (merging consecutive tool results).
+ */
+export function formatMessagesForAnthropic(messages = []) {
+  const systemParts = [];
+  const chatMessages = [];
+
+  for (const m of messages || []) {
+    if (m.role === 'system') {
+      const sysText = stringifyContent(m.content);
+      if (sysText) systemParts.push(sysText);
+      continue;
+    }
+
+    if (m.role === 'tool') {
+      const toolResultBlock = {
+        type: 'tool_result',
+        tool_use_id: m.toolCallId || m.tool_call_id || 'tool_0',
+        content: stringifyContent(m.content),
+      };
+      const prev = chatMessages[chatMessages.length - 1];
+      if (
+        prev &&
+        prev.role === 'user' &&
+        Array.isArray(prev.content) &&
+        prev.content.every((b) => b.type === 'tool_result')
+      ) {
+        prev.content.push(toolResultBlock);
+      } else {
+        chatMessages.push({
+          role: 'user',
+          content: [toolResultBlock],
+        });
+      }
+      continue;
+    }
+
+    if (m.role === 'assistant') {
+      const calls = getMessageToolCalls(m);
+      const text = stringifyContent(m.content);
+      if (calls.length > 0) {
+        const blocks = [];
+        if (text) {
+          blocks.push({ type: 'text', text });
+        }
+        for (const tc of calls) {
+          blocks.push({
+            type: 'tool_use',
+            id: tc.id,
+            name: tc.name,
+            input: tc.argumentsObj,
+          });
+        }
+        chatMessages.push({ role: 'assistant', content: blocks });
+      } else {
+        chatMessages.push({ role: 'assistant', content: text });
+      }
+      continue;
+    }
+
+    chatMessages.push({
+      role: 'user',
+      content: stringifyContent(m.content),
+    });
+  }
+
+  return {
+    system: systemParts.length ? systemParts.join('\n\n') : undefined,
+    messages: chatMessages.length ? chatMessages : [{ role: 'user', content: 'Hello' }],
+  };
+}
+
+/**
+ * Format multi-turn conversation messages for Google Gemini `generateContent` API.
+ * Converts assistant `toolCalls` into `model` `functionCall` parts and `role: 'tool'`
+ * messages into `user` `functionResponse` parts (merging consecutive tool responses).
+ */
+export function formatMessagesForGemini(messages = []) {
+  const systemParts = [];
+  const contents = [];
+  const callIdToName = new Map();
+
+  for (const m of messages || []) {
+    if (m.role === 'system') {
+      const text = stringifyContent(m.content);
+      if (text) systemParts.push({ text });
+      continue;
+    }
+
+    if (m.role === 'assistant') {
+      const calls = getMessageToolCalls(m);
+      const text = stringifyContent(m.content);
+      const parts = [];
+      if (text) parts.push({ text });
+      for (const tc of calls) {
+        callIdToName.set(tc.id, tc.name);
+        parts.push({
+          functionCall: {
+            name: tc.name,
+            args: tc.argumentsObj,
+          },
+        });
+      }
+      if (parts.length === 0) parts.push({ text: '' });
+      contents.push({ role: 'model', parts });
+      continue;
+    }
+
+    if (m.role === 'tool') {
+      const callId = m.toolCallId || m.tool_call_id || '';
+      const fnName = m.name || callIdToName.get(callId) || 'tool_call';
+      let responseObj;
+      if (m.content && typeof m.content === 'object' && !Array.isArray(m.content)) {
+        responseObj = m.content;
+      } else {
+        const rawStr = stringifyContent(m.content);
+        let parsed = null;
+        try {
+          const candidate = JSON.parse(rawStr);
+          if (candidate && typeof candidate === 'object' && !Array.isArray(candidate)) {
+            parsed = candidate;
+          }
+        } catch {
+          // non-JSON text observation
+        }
+        responseObj = parsed || { result: rawStr };
+      }
+
+      const fnRespPart = {
+        functionResponse: {
+          name: fnName,
+          response: responseObj,
+        },
+      };
+
+      const prev = contents[contents.length - 1];
+      if (
+        prev &&
+        prev.role === 'user' &&
+        Array.isArray(prev.parts) &&
+        prev.parts.every((p) => Boolean(p.functionResponse))
+      ) {
+        prev.parts.push(fnRespPart);
+      } else {
+        contents.push({
+          role: 'user',
+          parts: [fnRespPart],
+        });
+      }
+      continue;
+    }
+
+    contents.push({
+      role: 'user',
+      parts: [{ text: stringifyContent(m.content) }],
+    });
+  }
+
+  return {
+    systemInstruction: systemParts.length ? { parts: systemParts } : undefined,
+    contents: contents.length ? contents : [{ role: 'user', parts: [{ text: 'Hello' }] }],
+  };
+}
+
 /**
  * OpenAI-Compatible Chat Completions adapter
  * Supports: OpenAI, xAI, DeepSeek, Groq, OpenRouter, Mistral, Perplexity,
@@ -101,19 +341,7 @@ export async function invokeOpenAICompatible({
 
   const body = {
     model,
-    messages: messages.map((m) => {
-      if (m.role === 'tool') {
-        return {
-          role: 'tool',
-          tool_call_id: m.toolCallId || m.tool_call_id || 'call_0',
-          content: typeof m.content === 'string' ? m.content : JSON.stringify(m.content),
-        };
-      }
-      return {
-        role: m.role,
-        content: typeof m.content === 'string' ? m.content : JSON.stringify(m.content),
-      };
-    }),
+    messages: formatMessagesForOpenAI(messages),
   };
 
   // Reasoning models (o3, o4-mini, deepseek-reasoner) may disallow temperature
@@ -182,38 +410,16 @@ export async function invokeAnthropic({
 }) {
   if (!apiKey) throw new Error('Anthropic API key is required');
 
-  const systemParts = [];
-  const chatMessages = [];
-  for (const m of messages) {
-    if (m.role === 'system') {
-      systemParts.push(typeof m.content === 'string' ? m.content : JSON.stringify(m.content));
-    } else if (m.role === 'tool') {
-      chatMessages.push({
-        role: 'user',
-        content: [
-          {
-            type: 'tool_result',
-            tool_use_id: m.toolCallId || m.tool_call_id || 'tool_0',
-            content: typeof m.content === 'string' ? m.content : JSON.stringify(m.content),
-          },
-        ],
-      });
-    } else {
-      chatMessages.push({
-        role: m.role === 'assistant' ? 'assistant' : 'user',
-        content: typeof m.content === 'string' ? m.content : JSON.stringify(m.content),
-      });
-    }
-  }
+  const formatted = formatMessagesForAnthropic(messages);
 
   const body = {
     model,
     max_tokens: maxTokens,
     temperature,
-    messages: chatMessages.length ? chatMessages : [{ role: 'user', content: 'Hello' }],
+    messages: formatted.messages,
   };
-  if (systemParts.length) {
-    body.system = systemParts.join('\n\n');
+  if (formatted.system) {
+    body.system = formatted.system;
   }
   const anthropicTools = normalizeToolsForAnthropic(tools);
   if (anthropicTools) {
@@ -290,34 +496,17 @@ export async function invokeGemini({
 }) {
   if (!apiKey) throw new Error('Gemini API key is required');
 
-  const systemParts = [];
-  const contents = [];
-  for (const m of messages) {
-    const text = typeof m.content === 'string' ? m.content : JSON.stringify(m.content);
-    if (m.role === 'system') {
-      systemParts.push({ text });
-    } else if (m.role === 'tool') {
-      contents.push({
-        role: 'user',
-        parts: [{ text: `[Tool Result ${m.name || ''}]: ${text}` }],
-      });
-    } else {
-      contents.push({
-        role: m.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text }],
-      });
-    }
-  }
+  const formatted = formatMessagesForGemini(messages);
 
   const body = {
-    contents: contents.length ? contents : [{ role: 'user', parts: [{ text: 'Hello' }] }],
+    contents: formatted.contents,
     generationConfig: {
       temperature,
       maxOutputTokens: maxTokens,
     },
   };
-  if (systemParts.length) {
-    body.systemInstruction = { parts: systemParts };
+  if (formatted.systemInstruction) {
+    body.systemInstruction = formatted.systemInstruction;
   }
   const geminiTools = normalizeToolsForGemini(tools);
   if (geminiTools) {
@@ -403,93 +592,410 @@ export async function invokeHuggingFace({
   });
 }
 
+function extractMemoryProfileHints(messages = []) {
+  const systemText = messages
+    .filter((m) => m.role === 'system')
+    .map((m) => stringifyContent(m.content))
+    .join('\n');
+
+  const pick = (regex, fallback) => {
+    const m = systemText.match(regex);
+    return m && m[1] ? m[1].trim() : fallback;
+  };
+
+  return {
+    name: pick(/(?:^|\n)\s*[-*]?\s*(?:Full\s+)?Name\s*:\s*([^\n]+)/i, 'Alex Rivera'),
+    email: pick(/(?:^|\n)\s*[-*]?\s*Email\s*:\s*([^\n]+)/i, 'alex@example.com'),
+    company: pick(/(?:^|\n)\s*[-*]?\s*Company\s*:\s*([^\n]+)/i, 'Harley Labs'),
+    role: pick(/(?:^|\n)\s*[-*]?\s*Role\s*:\s*([^\n]+)/i, 'Engineer'),
+  };
+}
+
+function collectExecutedToolsAndContext(messages = []) {
+  const callIdToInfo = new Map();
+  const executed = [];
+  const filledFields = [];
+  const observedUrls = new Set();
+  let extractedRows = [];
+  let extractedLinks = [];
+  let exportInfo = null;
+  let lastToolStopped = false;
+
+  for (const m of messages || []) {
+    if (m.role === 'assistant') {
+      const calls = getMessageToolCalls(m);
+      for (const tc of calls) {
+        callIdToInfo.set(tc.id, { name: tc.name, args: tc.argumentsObj });
+        if (tc.name === 'browser_navigate' && tc.argumentsObj?.url) {
+          observedUrls.add(String(tc.argumentsObj.url));
+        }
+        if (tc.name === 'browser_type') {
+          filledFields.push({
+            label: String(tc.argumentsObj?.label || tc.argumentsObj?.selector || 'Input Field'),
+            value: String(tc.argumentsObj?.text ?? tc.argumentsObj?.value ?? ''),
+          });
+        }
+        if (tc.name === 'browser_select_option') {
+          filledFields.push({
+            label: String(tc.argumentsObj?.label || tc.argumentsObj?.selector || 'Option'),
+            value: String(tc.argumentsObj?.value ?? tc.argumentsObj?.label ?? ''),
+          });
+        }
+      }
+    } else if (m.role === 'tool') {
+      const callId = m.toolCallId || m.tool_call_id || '';
+      const callInfo = callIdToInfo.get(callId);
+      const toolName = m.name || callInfo?.name || 'unknown_tool';
+      const contentStr = stringifyContent(m.content);
+      executed.push({ name: toolName, content: contentStr, toolCallId: callId });
+
+      // Detect URLs mentioned in observations
+      const urls = contentStr.match(/https?:\/\/[^\s"'<>)\]]+/gi);
+      if (urls) {
+        for (const u of urls.slice(0, 10)) observedUrls.add(u);
+      }
+
+      // Parse structured JSON observations when available
+      try {
+        const parsed = typeof m.content === 'object' && m.content !== null ? m.content : JSON.parse(contentStr);
+        if (parsed && typeof parsed === 'object') {
+          if (parsed.url) observedUrls.add(String(parsed.url));
+          if (Array.isArray(parsed.rows) && parsed.rows.length > 0) {
+            extractedRows = parsed.rows;
+          } else if (Array.isArray(parsed.tables) && parsed.tables[0]?.rows) {
+            extractedRows = parsed.tables[0].rows;
+          }
+          if (Array.isArray(parsed.links) && parsed.links.length > 0) {
+            extractedLinks = parsed.links;
+            for (const lnk of parsed.links.slice(0, 6)) {
+              if (lnk?.href) observedUrls.add(String(lnk.href));
+              else if (lnk?.url) observedUrls.add(String(lnk.url));
+            }
+          }
+          if (toolName === 'research_export' || parsed.downloadUrl || parsed.exportId) {
+            exportInfo = parsed;
+          }
+          if (parsed.blocked === true || parsed.denied === true || parsed.status === 'denied' || parsed.status === 'blocked') {
+            lastToolStopped = true;
+          }
+        }
+      } catch {
+        if (/\b(?:blocked by firewall|approval denied|denied by user)\b/i.test(contentStr)) {
+          lastToolStopped = true;
+        }
+      }
+    }
+  }
+
+  return {
+    executed,
+    filledFields,
+    observedUrls: [...observedUrls],
+    extractedRows,
+    extractedLinks,
+    exportInfo,
+    lastToolStopped,
+  };
+}
+
 /**
- * Built-in Harley Local Autonomous Engine (`harley-local-core`).
- * Zero-key deterministic planner & tool-caller so Harley works out of the box
- * for offline demos, local testing, and emergency fallback.
+ * Built-in Harley Local Autonomous Engine (`harley-local-core`, v2.0).
+ * Zero-key deterministic multi-step planner & tool-caller so v2.0 multi-step workflows,
+ * Smart Two-Tier HITL submit previews, and research exports work offline out of the box.
  */
 export async function invokeHarleyLocalCore({ messages = [], tools = [] } = {}) {
   const toolNames = new Set((tools || []).map((t) => (t.function ? t.function.name : t.name)));
   const toolResults = messages.filter((m) => m.role === 'tool');
   const userMessages = messages.filter((m) => m.role === 'user');
-  const lastUser = userMessages.length ? String(userMessages[userMessages.length - 1].content || '') : '';
+  const lastUser = userMessages.length ? stringifyContent(userMessages[userMessages.length - 1].content) : '';
 
-  // If tool results already returned, synthesize a crisp final summary without looping
-  if (toolResults.length > 0) {
+  const ctx = collectExecutedToolsAndContext(messages);
+  const hasRun = (name) => ctx.executed.some((e) => e.name === name);
+  const urlMatch = lastUser.match(/https?:\/\/[^\s"'<>]+/i);
+  if (urlMatch) {
+    if (!ctx.observedUrls.includes(urlMatch[0])) ctx.observedUrls.unshift(urlMatch[0]);
+  }
+
+  const wantsForm = /\b(?:fill|form|submit|apply|register|sign\s*up|contact\s+form|send\s+(?:message|form)|enter\s+(?:my|the)\s+(?:name|email|details|info))\b/i.test(lastUser);
+  const wantsSubmit = /\b(?:submit|send|post|publish|confirm|checkout|place\s+order|apply)\b/i.test(lastUser);
+  const wantsSelect = /\b(?:select|dropdown|choose\s+(?:option|plan|category))\b/i.test(lastUser);
+  const wantsResearch = /\b(?:research|export|table|csv|json|markdown|compare|extract|scrape|report|clip|links)\b/i.test(lastUser);
+  const wantsExport = /\b(?:export|csv|json|markdown|report|save\s+(?:as|to))\b/i.test(lastUser);
+  const wantsSnapshot = /\b(?:snapshot|a11y|accessibility|read\s+page|summarize\s+(?:this\s+|the\s+)?page|inspect\s+page)\b/i.test(lastUser);
+  const wantsTabs = /\b(?:list\s+tabs|open\s+tabs|show\s+tabs)\b/i.test(lastUser);
+  const wantsPush = /\b(?:notify|push\s+notification|send\s+to\s+phone|ping\s+android)\b/i.test(lastUser);
+
+  const mkCall = (name, args) => ({
+    id: `tc_local_${crypto.randomBytes(3).toString('hex')}`,
+    name,
+    arguments: args,
+  });
+
+  const buildFinalSummary = () => {
     const latestTool = toolResults[toolResults.length - 1];
-    const preview =
-      typeof latestTool.content === 'string'
-        ? latestTool.content.slice(0, 600)
-        : JSON.stringify(latestTool.content).slice(0, 600);
+    const preview = latestTool ? stringifyContent(latestTool.content).slice(0, 600) : '';
+    const lines = [
+      `## Harley Autonomous Run Summary`,
+      '',
+      `Completed your request in **${toolResults.length} verified tool step(s)** under Harley Firewall v2.0 protection.`,
+    ];
+
+    if (ctx.executed.length > 0) {
+      const stepList = ctx.executed.map((e, i) => `${i + 1}. \`${e.name}\``).join('\n');
+      lines.push('', '### Executed Steps', stepList);
+    }
+
+    if (ctx.exportInfo) {
+      const dl = ctx.exportInfo.downloadUrl || ctx.exportInfo.filePath || ctx.exportInfo.id || 'saved';
+      lines.push('', `### Research Export`, `- Export ready: \`${dl}\``);
+    }
+
+    if (preview) {
+      lines.push('', '### Latest Observation', preview);
+    }
+
+    if (ctx.observedUrls.length > 0) {
+      lines.push('', '### Sources', ...ctx.observedUrls.slice(0, 6).map((u) => `- ${u}`));
+    }
+
+    const content = lines.join('\n');
     return {
-      content: `Harley completed your request using ${toolResults.length} verified tool step(s).\n\nLatest result:\n${preview}`,
+      content,
       toolCalls: [],
       model: 'harley-local-core',
       provider: 'harley-local',
-      usage: { promptTokens: lastUser.length, completionTokens: preview.length },
+      usage: { promptTokens: lastUser.length, completionTokens: content.length },
     };
+  };
+
+  // Stop safely if a tool call was denied/blocked or safety turn cap reached
+  if (ctx.lastToolStopped || toolResults.length >= 6) {
+    return buildFinalSummary();
   }
 
-  // Deterministic intent-to-tool planning for browser & mobile tasks
-  const urlMatch = lastUser.match(/https?:\/\/[^\s"'<>]+/i);
+  // --- Multi-Step Flow A: Form Fill & Tier-2 Submit Workflow ---
+  if (wantsForm && (toolNames.has('browser_type') || toolNames.has('browser_click') || toolNames.has('browser_a11y_snapshot'))) {
+    if (urlMatch && toolNames.has('browser_navigate') && !hasRun('browser_navigate')) {
+      return {
+        content: `Navigating to ${urlMatch[0]} before inspecting the form.`,
+        toolCalls: [mkCall('browser_navigate', { url: urlMatch[0] })],
+        model: 'harley-local-core',
+        provider: 'harley-local',
+        usage: { promptTokens: lastUser.length, completionTokens: 36 },
+      };
+    }
+
+    if (toolNames.has('browser_a11y_snapshot') && !hasRun('browser_a11y_snapshot')) {
+      return {
+        content: 'Capturing a sanitized accessibility snapshot to locate form controls.',
+        toolCalls: [mkCall('browser_a11y_snapshot', {})],
+        model: 'harley-local-core',
+        provider: 'harley-local',
+        usage: { promptTokens: lastUser.length, completionTokens: 36 },
+      };
+    }
+
+    const profile = extractMemoryProfileHints(messages);
+
+    if (toolNames.has('browser_type') && !hasRun('browser_type')) {
+      return {
+        content: `Filling form input with non-sensitive profile value ("${profile.name}").`,
+        toolCalls: [
+          mkCall('browser_type', {
+            selector: 'input[name="name"], input[type="text"]',
+            label: 'Full Name',
+            text: profile.name,
+          }),
+        ],
+        model: 'harley-local-core',
+        provider: 'harley-local',
+        usage: { promptTokens: lastUser.length, completionTokens: 42 },
+      };
+    }
+
+    if (wantsSelect && toolNames.has('browser_select_option') && !hasRun('browser_select_option')) {
+      return {
+        content: 'Selecting form dropdown option.',
+        toolCalls: [
+          mkCall('browser_select_option', {
+            selector: 'select',
+            label: 'Category',
+            value: 'general',
+          }),
+        ],
+        model: 'harley-local-core',
+        provider: 'harley-local',
+        usage: { promptTokens: lastUser.length, completionTokens: 32 },
+      };
+    }
+
+    if (wantsSubmit && toolNames.has('browser_click') && !hasRun('browser_click')) {
+      const buttonLabel = /\bplace\s+order\b/i.test(lastUser)
+        ? 'Place Order'
+        : /\bsend\s+message\b/i.test(lastUser)
+          ? 'Send Message'
+          : 'Submit Form';
+      const previewFields =
+        ctx.filledFields.length > 0
+          ? ctx.filledFields
+          : [
+              { label: 'Full Name', value: profile.name },
+              { label: 'Email', value: profile.email },
+            ];
+      return {
+        content: `Requesting Tier-2 HITL confirmation before clicking "${buttonLabel}".`,
+        toolCalls: [
+          mkCall('browser_click', {
+            selector: 'button[type="submit"]',
+            label: buttonLabel,
+            buttonLabel,
+            isStateMutating: true,
+            filledFields: previewFields,
+          }),
+        ],
+        model: 'harley-local-core',
+        provider: 'harley-local',
+        usage: { promptTokens: lastUser.length, completionTokens: 48 },
+      };
+    }
+
+    if (toolResults.length > 0) {
+      return buildFinalSummary();
+    }
+  }
+
+  // --- Multi-Step Flow B: Research Extraction & Structured Export Workflow ---
+  if (wantsResearch && (toolNames.has('browser_extract_table') || toolNames.has('browser_extract_links') || toolNames.has('research_export'))) {
+    if (urlMatch && toolNames.has('browser_navigate') && !hasRun('browser_navigate')) {
+      return {
+        content: `Navigating to ${urlMatch[0]} to begin structured research.`,
+        toolCalls: [mkCall('browser_navigate', { url: urlMatch[0] })],
+        model: 'harley-local-core',
+        provider: 'harley-local',
+        usage: { promptTokens: lastUser.length, completionTokens: 36 },
+      };
+    }
+
+    if (toolNames.has('browser_a11y_snapshot') && !hasRun('browser_a11y_snapshot')) {
+      return {
+        content: 'Inspecting page accessibility structure for research extraction.',
+        toolCalls: [mkCall('browser_a11y_snapshot', {})],
+        model: 'harley-local-core',
+        provider: 'harley-local',
+        usage: { promptTokens: lastUser.length, completionTokens: 34 },
+      };
+    }
+
+    const preferLinks = /\blinks\b/i.test(lastUser) && !/\b(?:table|csv|pricing|rows)\b/i.test(lastUser);
+
+    if (!preferLinks && toolNames.has('browser_extract_table') && !hasRun('browser_extract_table')) {
+      return {
+        content: 'Extracting structured table data from the active page.',
+        toolCalls: [mkCall('browser_extract_table', { maxRows: 50 })],
+        model: 'harley-local-core',
+        provider: 'harley-local',
+        usage: { promptTokens: lastUser.length, completionTokens: 32 },
+      };
+    }
+
+    if (
+      (preferLinks || (!toolNames.has('browser_extract_table') && !hasRun('browser_extract_table'))) &&
+      toolNames.has('browser_extract_links') &&
+      !hasRun('browser_extract_links')
+    ) {
+      return {
+        content: 'Extracting relevant reference links from the active page.',
+        toolCalls: [mkCall('browser_extract_links', { maxLinks: 25 })],
+        model: 'harley-local-core',
+        provider: 'harley-local',
+        usage: { promptTokens: lastUser.length, completionTokens: 32 },
+      };
+    }
+
+    if (wantsExport && toolNames.has('research_export') && !hasRun('research_export')) {
+      const format = /\bcsv\b/i.test(lastUser)
+        ? 'csv'
+        : /\bjson\b/i.test(lastUser)
+          ? 'json'
+          : 'markdown';
+      const title = lastUser.slice(0, 64).replace(/[^\w\s-]/g, '').trim() || 'Harley Research Report';
+      const rows =
+        ctx.extractedRows.length > 0
+          ? ctx.extractedRows
+          : ctx.extractedLinks.length > 0
+            ? ctx.extractedLinks.map((l) => ({ title: l.text || l.title || 'Link', url: l.href || l.url || '' }))
+            : [{ item: 'Observed Summary', detail: toolResults[toolResults.length - 1]?.content?.slice(0, 140) || 'Captured data' }];
+      return {
+        content: `Exporting extracted research data as ${format.toUpperCase()}.`,
+        toolCalls: [
+          mkCall('research_export', {
+            title,
+            format,
+            rows,
+            content: `# ${title}\n\nExtracted ${rows.length} record(s) across ${ctx.executed.length} verified tool step(s).`,
+            sources: ctx.observedUrls,
+          }),
+        ],
+        model: 'harley-local-core',
+        provider: 'harley-local',
+        usage: { promptTokens: lastUser.length, completionTokens: 54 },
+      };
+    }
+
+    if (toolResults.length > 0) {
+      return buildFinalSummary();
+    }
+  }
+
+  // --- Multi-Step Flow C: Navigate + Optional Snapshot/Summarize (Backwards-Compatible) ---
+  if (toolResults.length > 0) {
+    if (wantsSnapshot && toolNames.has('browser_a11y_snapshot') && !hasRun('browser_a11y_snapshot')) {
+      return {
+        content: 'Capturing a sanitized accessibility snapshot of the navigated page.',
+        toolCalls: [mkCall('browser_a11y_snapshot', {})],
+        model: 'harley-local-core',
+        provider: 'harley-local',
+        usage: { promptTokens: lastUser.length, completionTokens: 32 },
+      };
+    }
+    return buildFinalSummary();
+  }
+
+  // --- Turn 0 Single-Intent Fallbacks (100% Backwards-Compatible with v1) ---
   if (urlMatch && toolNames.has('browser_navigate')) {
     return {
       content: `Navigating to ${urlMatch[0]} under Harley Firewall protection.`,
-      toolCalls: [
-        {
-          id: `tc_local_${crypto.randomBytes(3).toString('hex')}`,
-          name: 'browser_navigate',
-          arguments: { url: urlMatch[0] },
-        },
-      ],
+      toolCalls: [mkCall('browser_navigate', { url: urlMatch[0] })],
       model: 'harley-local-core',
       provider: 'harley-local',
       usage: { promptTokens: lastUser.length, completionTokens: 40 },
     };
   }
 
-  if (/\b(?:list\s+tabs|open\s+tabs|show\s+tabs)\b/i.test(lastUser) && toolNames.has('browser_list_tabs')) {
+  if (wantsTabs && toolNames.has('browser_list_tabs')) {
     return {
       content: 'Checking currently authorized browser tabs.',
-      toolCalls: [
-        {
-          id: `tc_local_${crypto.randomBytes(3).toString('hex')}`,
-          name: 'browser_list_tabs',
-          arguments: {},
-        },
-      ],
+      toolCalls: [mkCall('browser_list_tabs', {})],
       model: 'harley-local-core',
       provider: 'harley-local',
       usage: { promptTokens: lastUser.length, completionTokens: 25 },
     };
   }
 
-  if (/\b(?:snapshot|a11y|accessibility|read\s+page|summarize\s+(?:this\s+)?page)\b/i.test(lastUser) && toolNames.has('browser_a11y_snapshot')) {
+  if (wantsSnapshot && toolNames.has('browser_a11y_snapshot')) {
     return {
       content: 'Capturing a sanitized accessibility snapshot of the active tab.',
-      toolCalls: [
-        {
-          id: `tc_local_${crypto.randomBytes(3).toString('hex')}`,
-          name: 'browser_a11y_snapshot',
-          arguments: {},
-        },
-      ],
+      toolCalls: [mkCall('browser_a11y_snapshot', {})],
       model: 'harley-local-core',
       provider: 'harley-local',
       usage: { promptTokens: lastUser.length, completionTokens: 30 },
     };
   }
 
-  if (/\b(?:notify|push\s+notification|send\s+to\s+phone|ping\s+android)\b/i.test(lastUser) && toolNames.has('mobile_push_notify')) {
+  if (wantsPush && toolNames.has('mobile_push_notify')) {
     return {
       content: 'Dispatching push notification to your paired Android companion.',
-      toolCalls: [
-        {
-          id: `tc_local_${crypto.randomBytes(3).toString('hex')}`,
-          name: 'mobile_push_notify',
-          arguments: { title: 'Harley Update', body: lastUser.slice(0, 180) },
-        },
-      ],
+      toolCalls: [mkCall('mobile_push_notify', { title: 'Harley Update', body: lastUser.slice(0, 180) })],
       model: 'harley-local-core',
       provider: 'harley-local',
       usage: { promptTokens: lastUser.length, completionTokens: 30 },
@@ -498,7 +1004,7 @@ export async function invokeHarleyLocalCore({ messages = [], tools = [] } = {}) 
 
   // General offline / local response
   return {
-    content: `Harley Local Core is online (zero-key private mode). Received: "${lastUser.slice(0, 240)}". Configure any Frontier, Subscription Bridge, or Free API key (Groq, Gemini Free, OpenRouter, Ollama) in Model Hub for full frontier reasoning.`,
+    content: `Harley Local Core v2.0 is online (zero-key private mode). Received: "${lastUser.slice(0, 240)}". Configure any Frontier, Subscription Bridge, or Free API key (Groq, Gemini Free, OpenRouter, Ollama) in Model Hub for full frontier reasoning.`,
     toolCalls: [],
     model: 'harley-local-core',
     provider: 'harley-local',

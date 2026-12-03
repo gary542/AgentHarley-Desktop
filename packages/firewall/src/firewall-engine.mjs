@@ -15,7 +15,8 @@ import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { inspectPrompt } from './prompt-guard.mjs';
 import { checkRedLines } from './red-lines.mjs';
-import { EgressPolicy, redactSecrets } from './egress-policy.mjs';
+import { EgressPolicy, redactSecrets, scanMemoryWrite } from './egress-policy.mjs';
+import { evaluateMutationGate } from './mutation-guard.mjs';
 import { SupplyChainGuard } from './supply-chain.mjs';
 import { AuditLedger } from './audit-ledger.mjs';
 
@@ -40,6 +41,7 @@ export const POLICY_PRESETS = Object.freeze({
       redLines: true,
       egress: true,
       dlp: true,
+      mutationGate: true,
       supplyChain: true,
       rateLimit: true,
     },
@@ -57,6 +59,7 @@ export const POLICY_PRESETS = Object.freeze({
       redLines: true,
       egress: true,
       dlp: true,
+      mutationGate: true,
       supplyChain: true,
       rateLimit: true,
     },
@@ -74,6 +77,7 @@ export const POLICY_PRESETS = Object.freeze({
       redLines: true,
       egress: true,
       dlp: true,
+      mutationGate: true,
       supplyChain: true,
       rateLimit: true,
     },
@@ -161,7 +165,14 @@ export class FirewallEngine extends EventEmitter {
 
   // --- HITL Approval Queue ---
 
-  createApproval({ action, reasons = [], riskScore = 50, findings = [], expiresInMs = this.defaultApprovalTtlMs } = {}) {
+  createApproval({
+    action,
+    reasons = [],
+    riskScore = 50,
+    findings = [],
+    mutationPreview = null,
+    expiresInMs = this.defaultApprovalTtlMs,
+  } = {}) {
     const id = `apr_${crypto.randomBytes(6).toString('hex')}`;
     const now = Date.now();
     const record = {
@@ -175,8 +186,10 @@ export class FirewallEngine extends EventEmitter {
         toolName: action?.toolName || null,
         targetUrl: action?.targetUrl || null,
         skillId: action?.skillId || null,
+        isScheduled: Boolean(action?.isScheduled || mutationPreview?.isScheduled),
         contentPreview: action?.content ? redactSecrets(String(action.content)).slice(0, 240) : null,
       },
+      mutationPreview: mutationPreview || null,
       reasons,
       findingsCount: findings.length,
       riskScore,
@@ -292,6 +305,8 @@ export class FirewallEngine extends EventEmitter {
       trustLevel = 'standard',
       approvalId = null,
       sessionId = 'default',
+      isScheduled = false,
+      metadata = null,
     } = action;
 
     const layers = this.policy.layers;
@@ -301,6 +316,11 @@ export class FirewallEngine extends EventEmitter {
     let riskScore = 0;
     let sanitizedContent = typeof content === 'string' ? content : (content == null ? '' : JSON.stringify(content));
     let hardBlocked = false;
+    let mutationPreview = null;
+
+    const effectiveScheduled = Boolean(
+      isScheduled || source === 'playbook_scheduler' || metadata?.isScheduled === true
+    );
 
     const effectiveUrl =
       targetUrl ||
@@ -320,6 +340,7 @@ export class FirewallEngine extends EventEmitter {
       layer1PromptGuard: { ran: false, threatScore: 0, findings: 0 },
       layer2RedLines: { ran: false, triggered: false, findings: 0 },
       layer3EgressDlp: { ran: false, verdict: VERDICTS.ALLOW, autoPause: false, findings: 0 },
+      layer3bMutationGate: { ran: false, verdict: VERDICTS.ALLOW, isStateMutating: false, isScheduled: effectiveScheduled, findings: 0 },
       layer4SupplyChain: { ran: false, allowed: true, findings: 0 },
     };
 
@@ -473,6 +494,39 @@ export class FirewallEngine extends EventEmitter {
       }
     }
 
+    // --- Layer 3b: Smart Two-Tier Autonomy Mutation Gate & Scheduled Playbook Fail-Safe ---
+    if (layers.mutationGate !== false && !isUntrustedDom && (toolName || effectiveScheduled)) {
+      const mutRes = evaluateMutationGate(
+        {
+          source,
+          toolName,
+          targetUrl: effectiveUrl,
+          args,
+          isScheduled: effectiveScheduled,
+          metadata,
+        },
+        {
+          isSensitivePortal: (url) => this.egressPolicy.isSensitivePortal(url),
+        }
+      );
+
+      layerSummary.layer3bMutationGate = {
+        ran: true,
+        verdict: mutRes.verdict,
+        isStateMutating: mutRes.requiresApproval,
+        isScheduled: mutRes.isScheduled,
+        findings: mutRes.findings.length,
+      };
+
+      if (mutRes.requiresApproval) {
+        allFindings.push(...mutRes.findings);
+        riskScore = Math.max(riskScore, mutRes.riskScore);
+        reasons.push(...mutRes.reasons);
+        mutationPreview = mutRes.mutationPreview;
+        promoteVerdict(VERDICTS.REQUIRE_APPROVAL);
+      }
+    }
+
     // --- Policy Preset Resolution & HITL Approval Handling ---
     let resultingApprovalId = null;
 
@@ -486,10 +540,19 @@ export class FirewallEngine extends EventEmitter {
         reasons.push(`[HITL] Approved via ${approvalId}`);
       } else {
         const created = this.createApproval({
-          action: { source, type, toolName, targetUrl: effectiveUrl, skillId, content: sanitizedContent },
+          action: {
+            source,
+            type,
+            toolName,
+            targetUrl: effectiveUrl,
+            skillId,
+            isScheduled: effectiveScheduled,
+            content: sanitizedContent,
+          },
           reasons,
           riskScore,
           findings: allFindings,
+          mutationPreview,
         });
         resultingApprovalId = created.id;
       }
@@ -515,6 +578,8 @@ export class FirewallEngine extends EventEmitter {
       reasons,
       findingsCount: allFindings.length,
       approvalId: resultingApprovalId || approvalId || null,
+      isScheduled: effectiveScheduled,
+      mutationPreview: mutationPreview || null,
     });
 
     const result = {
@@ -524,6 +589,7 @@ export class FirewallEngine extends EventEmitter {
       findings: allFindings,
       sanitizedContent,
       approvalId: resultingApprovalId,
+      mutationPreview: mutationPreview || null,
       layers: layerSummary,
       auditEntryId: auditEntry.id,
       policyMode: this.policy.mode,
@@ -535,6 +601,40 @@ export class FirewallEngine extends EventEmitter {
     }
 
     return result;
+  }
+
+  /**
+   * Memory DLP Guard (`scanMemoryWrite`):
+   * Scans candidate `.harley-data/memory.md` content and blocks writes containing
+   * API keys, JWTs, PEM private keys, Luhn credit cards, BIP-39 seed phrases, or
+   * explicit password/SSN/CVV lines. Appends a tamper-evident audit entry.
+   */
+  scanMemoryWrite(markdownContent) {
+    const res = scanMemoryWrite(markdownContent);
+    const auditEntry = this.auditLedger.append({
+      type: 'memory_write_scan',
+      source: 'memory_store',
+      verdict: res.allowed ? VERDICTS.ALLOW : VERDICTS.BLOCK,
+      riskScore: res.riskScore,
+      policyMode: this.policy.mode,
+      reasons: res.findings.map((f) => `[MemoryDLP:${f.ruleId}] ${f.detail}`),
+      findingsCount: res.findings.length,
+    });
+    this.emit('audit_entry', auditEntry);
+    if (!res.allowed) {
+      this.metrics.blocked++;
+      this.metrics.totalInspected++;
+      this.emit('threat_blocked', {
+        verdict: VERDICTS.BLOCK,
+        riskScore: res.riskScore,
+        findings: res.findings,
+        auditEntryId: auditEntry.id,
+      });
+    }
+    return {
+      ...res,
+      auditEntryId: auditEntry.id,
+    };
   }
 
   // --- Convenience Delegates ---

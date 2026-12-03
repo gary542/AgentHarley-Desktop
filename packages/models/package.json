@@ -1,7 +1,7 @@
 {
   "name": "@harley/models",
-  "version": "1.0.0",
-  "description": "Harley Unified Frontier, Subscription-Bridge & Free/Local Model Hub with AES-256-GCM Secret Vault and Task-Aware Failover Router",
+  "version": "2.0.0",
+  "description": "Harley v2.0 Unified Frontier, Subscription-Bridge & Free/Local Model Hub with True Multi-Turn Native Tool-Calling, AES-256-GCM Secret Vault and Task-Aware Failover Router",
   "type": "module",
   "main": "./src/index.mjs",
   "exports": {

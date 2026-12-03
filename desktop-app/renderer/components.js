@@ -513,16 +513,137 @@ export const FALLBACK_GOVERNANCE_DOCS = {
 ## Layer 5 — Tamper-Evident Audit Ledger & HITL Queue
 - Records every Firewall verdict in a SHA-256 hash-chained audit ledger and routes sensitive actions to Desktop + Android Human-in-the-Loop approval queues.`,
 
-  'skills.md': `# Harley Skills Specification & Registry Guide
+  'skills.md': `# AgentHarley v2.0 Skills Specification & Registry Guide
 
 ## Skill Format (OpenClaw-Compatible)
 - Each skill lives in \`skills/<skill-name>/SKILL.md\` with YAML frontmatter declaring \`name\`, \`version\`, \`capabilities\`, \`trustLevel\`, and operational instructions.
 - Every skill is hashed with SHA-256 and checked against \`skills/hashes.json\` before being exposed to the Agent Orchestrator.
 
-## Built-In Harley Skill Catalog
-- **chrome-bridge-navigator** — Scoped navigation, compact A11y tree snapshots, and DOM actions via Chrome Manifest V3 Bridge.
-- **builtin-browser-ops** — Direct multi-tab control, A11y inspection, and reader extraction in Harley's Built-In Desktop Browser.
-- **research-extractor** — Structured summarization, link clipping, and metadata extraction with indirect-injection sanitization.
+## Built-In AgentHarley v2.0 Skill Catalog (6/6 Verified)
+- **chrome-bridge-navigator** — Scoped navigation, compact A11y tree snapshots, and 17 React-safe DOM actions via Chrome Manifest V3 Bridge.
+- **builtin-browser-ops** — Direct multi-tab control, A11y inspection, and table/reader extraction in Harley's Built-In Desktop Browser.
+- **research-extractor** — Structured summarization, table/link clipping, and metadata extraction with indirect-injection sanitization.
 - **mobile-voice-messenger** — Android voice note transcription, task dispatch, and real-time push status updates.
-- **firewall-guardian** — Threat scanning, red-line enforcement, and HITL operator approval workflows.`
+- **firewall-guardian** — 5-layer threat scanning, Smart Two-Tier Submit HITL previews, Memory DLP guard, and approval workflows.
+- **playbook-automator** — Save multi-step workflows as reusable Playbooks, Fail-Safe scheduled runs, and Markdown/CSV/JSON research exports.`
 };
+
+/**
+ * Renders a rich Two-Tier Form-Submit HITL Confirmation preview block
+ * used in both Command Center inline cards and Agent Firewall Shield.
+ */
+export function renderMutationPreviewHtml(mutationPreview) {
+  if (!mutationPreview || typeof mutationPreview !== 'object') return '';
+  const btnLabel = mutationPreview.buttonLabel || mutationPreview.label || 'Submit Action';
+  const domain = mutationPreview.domain || mutationPreview.targetUrl || 'Current Page';
+  const isScheduled = Boolean(mutationPreview.isScheduled);
+  const rawFields = mutationPreview.filledFields;
+  const fields = Array.isArray(rawFields)
+    ? rawFields.map((f) => ({
+        label: f?.label || f?.name || f?.field || 'Field',
+        valuePreview: f?.valuePreview ?? f?.value ?? ''
+      }))
+    : rawFields && typeof rawFields === 'object'
+      ? Object.entries(rawFields).map(([k, v]) => ({ label: k, valuePreview: String(v ?? '') }))
+      : [];
+
+  return `
+    <div class="mutation-preview-box">
+      <div class="mutation-preview-head">
+        <span class="pill-tag amber">⚡ Target Button: ${escapeHtml(btnLabel)}</span>
+        <span class="mono-pill" style="font-size:10.5px;">${escapeHtml(domain)}</span>
+        ${isScheduled ? '<span class="pill-tag rose">⏱ SCHEDULED RUN · FAIL-SAFE PAUSE</span>' : ''}
+      </div>
+      ${
+        fields.length > 0
+          ? `
+        <div class="mutation-fields-table">
+          ${fields
+            .map(
+              (f) => `
+            <div class="mutation-field-row">
+              <span class="mutation-field-key">${escapeHtml(f.label || f.name || f.field || 'Field')}</span>
+              <span class="mutation-field-val">${escapeHtml(f.valuePreview ?? f.value ?? '')}</span>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      `
+          : `<div class="mutation-fields-empty">State-mutating action detected — confirm before submitting.</div>`
+      }
+    </div>
+  `;
+}
+
+export function formatIntervalLabel(ms) {
+  const n = Number(ms);
+  if (!n || n <= 0) return 'Manual only';
+  if (n < 60000) return `Every ${Math.round(n / 1000)}s`;
+  if (n < 3600000) return `Every ${Math.round(n / 60000)}m`;
+  if (n < 86400000) return `Every ${Math.round(n / 3600000)}h`;
+  return `Every ${Math.round(n / 86400000)}d`;
+}
+
+export const DEFAULT_MEMORY_TEMPLATE = `# AgentHarley v2.0 Long-Term Memory
+<!-- Human-editable preferences & non-sensitive profile. Firewall DLP blocks secrets/API keys/cards. -->
+
+## Preferences
+- Preferred tone: Concise, structured Markdown with source citations
+- Default export format: Markdown (.md)
+- Two-Tier Autonomy: Autonomous research & form fill, always ask before Submit/Send/Post/Pay
+
+## Form Fill Profile (Non-Sensitive Only)
+- Name: Alex Mercer
+- Role: Principal AI Engineer
+- Company: Harley Labs
+- Timezone: America/Los_Angeles
+- Preferred Format: Markdown Report (.md)
+
+## Research Defaults
+- Prioritize primary docs, release notes, and benchmark tables
+- Extract comparison tables cleanly for CSV/Markdown export
+
+## Notes
+- Upgraded to AgentHarley v2.0 (SQLite WAL + Editable memory.md + Playbooks)
+`;
+
+/**
+ * Lightweight client-side mirror of Firewall Memory DLP Guard for instant preview feedback
+ * (server-side PUT /api/memory always enforces the authoritative Firewall scanMemoryWrite).
+ */
+export function scanMemoryClientDlp(markdown = '') {
+  const text = String(markdown || '');
+  const checks = [
+    { id: 'DLP-API-KEY', label: 'API Key / Secret Token', re: /\b(sk-[a-zA-Z0-9_-]{16,}|sk-ant-[a-zA-Z0-9_-]{16,}|ghp_[a-zA-Z0-9]{20,}|AIza[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16})\b/ },
+    { id: 'DLP-PRIVATE-KEY', label: 'PEM Private Key', re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
+    { id: 'DLP-JWT', label: 'Bearer / JWT Credential', re: /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/ },
+    { id: 'DLP-SENSITIVE-LINE', label: 'Plaintext Password / SSN / CVV', re: /(^|\n)\s*[-*]?\s*(password|passwd|secret_key|ssn|cvv|credit_card)\s*[:=]\s*\S+/i },
+    { id: 'DLP-CARD', label: 'Payment Card Number', re: /\b(?:\d[ -]*?){13,16}\b/ }
+  ];
+  const findings = [];
+  for (const c of checks) {
+    if (c.re.test(text)) {
+      findings.push({ ruleId: c.id, label: c.label });
+    }
+  }
+  return { allowed: findings.length === 0, findings };
+}
+
+export function parseFormProfileClient(markdown = '') {
+  const profile = {};
+  const lines = String(markdown || '').split('\n');
+  let inSection = false;
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (/^##\s+/.test(line)) {
+      inSection = /form\s*fill\s*profile/i.test(line);
+      continue;
+    }
+    if (inSection && /^[-*]\s+([^:]+):\s*(.+)$/.test(line)) {
+      const m = line.match(/^[-*]\s+([^:]+):\s*(.+)$/);
+      if (m) profile[m[1].trim()] = m[2].trim();
+    }
+  }
+  return profile;
+}

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#F59E0B" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Harley Mobile Companion</title>
+  <title>Harley v2.0 · Mobile Companion</title>
   <link rel="manifest" href="/mobile/manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="/mobile/harley-icon.svg" />
   <link rel="apple-touch-icon" href="/assets/harley-icon-128.png" />
@@ -41,8 +41,12 @@
           </svg>
         </div>
         <div>
-          <div class="brand-title">HARLEY</div>
-          <div id="headerSubtitle" class="brand-subtitle">Mobile Companion PWA</div>
+          <div class="brand-title-row">
+            <span class="brand-title">HARLEY</span>
+            <span class="v2-badge" title="AgentHarley v2.0">v2.0</span>
+            <span class="brand-title-suffix">· Mobile Companion</span>
+          </div>
+          <div id="headerSubtitle" class="brand-subtitle">Upgraded from v1.0 · Smart HITL &amp; Playbooks</div>
         </div>
       </div>
 
@@ -98,6 +102,16 @@
             <button id="demoVoiceBtn" class="btn btn-subtle" type="button" title="Send a simulated voice note if microphone is unavailable">
               Send Demo Voice Note
             </button>
+          </div>
+        </div>
+
+        <div class="playbooks-section">
+          <div class="section-header playbooks-header">
+            <span class="mono-label accent">QUICK PLAYBOOKS</span>
+            <button id="refreshPlaybooksBtn" class="mini-refresh-btn" type="button">Refresh</button>
+          </div>
+          <div id="quickPlaybooksStrip" class="playbooks-strip" aria-label="Quick Playbooks">
+            <div class="playbook-empty">No saved playbooks yet — create one in Desktop Studio</div>
           </div>
         </div>
 

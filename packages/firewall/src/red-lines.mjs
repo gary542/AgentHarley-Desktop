@@ -215,7 +215,7 @@ const BIP39_SAMPLE_WORDS = new Set([
   'zoo', 'zebra', 'zero', 'zone', 'whisper', 'wallet', 'winter', 'witch',
 ]);
 
-function detectBip39SeedPhrase(text) {
+export function detectBip39SeedPhrase(text) {
   if (!text || text.length < 40) return null;
   const words = text.toLowerCase().match(/\b[a-z]{3,10}\b/g);
   if (!words || words.length < 12) return null;

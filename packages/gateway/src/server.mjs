@@ -4,14 +4,17 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_PORT,
+  HARLEY_VERSION,
   MinimalWebSocketServer,
 } from '../../shared/src/index.mjs';
+import { createStorage, createMemoryStore } from '../../storage/src/index.mjs';
 import { createFirewall } from '../../firewall/src/index.mjs';
 import { createModelRouter } from '../../models/src/index.mjs';
 import { SkillRegistry } from './skill-registry.mjs';
 import { BridgeHub } from './bridge-hub.mjs';
 import { MobileRelay } from './mobile-relay.mjs';
 import { AgentOrchestrator } from './agent-orchestrator.mjs';
+import { PlaybookScheduler } from './playbook-scheduler.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -35,6 +38,7 @@ const MIME_TYPES = {
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
   '.md': 'text/markdown; charset=utf-8',
+  '.csv': 'text/csv; charset=utf-8',
 };
 
 const ALLOWED_GOVERNANCE_DOCS = new Set(['bestpractices.md', 'security.md', 'skills.md']);
@@ -231,12 +235,35 @@ export function createGatewayServer(options = {}) {
   fs.mkdirSync(dataDir, { recursive: true });
 
   // Core subsystems (allow DI for tests or custom wiring)
+  const storage =
+    options.storage ||
+    createStorage({
+      dataDir,
+      forceBackend: options.storageBackend,
+    });
+
   const firewall =
     options.firewall ||
     createFirewall({
       policyMode: options.policyMode || 'balanced',
       auditLogPath: options.auditLogPath ?? path.join(dataDir, 'firewall-audit.jsonl'),
     });
+
+  const memoryDlpGuard = (markdownContent) => {
+    if (firewall && typeof firewall.scanMemoryWrite === 'function') {
+      return firewall.scanMemoryWrite(markdownContent);
+    }
+    return { allowed: true, findings: [], redactedText: markdownContent };
+  };
+
+  const memoryStore =
+    options.memoryStore ||
+    createMemoryStore({
+      dataDir,
+      dlpGuard: memoryDlpGuard,
+    });
+  // Ensure default .harley-data/memory.md is loaded on startup
+  memoryStore.readMemory();
 
   const modelRouter =
     options.modelRouter ||
@@ -265,6 +292,7 @@ export function createGatewayServer(options = {}) {
     options.mobileRelay ||
     new MobileRelay({
       dataDir,
+      storage,
       firewall,
       modelRouter,
       bridgeHub,
@@ -275,11 +303,26 @@ export function createGatewayServer(options = {}) {
   const orchestrator =
     options.orchestrator ||
     new AgentOrchestrator({
+      dataDir,
+      storage,
+      memoryStore,
       firewall,
       modelRouter,
       bridgeHub,
       skillRegistry,
       mobileRelay,
+      maxSteps: options.maxSteps || 18,
+    });
+
+  const playbookScheduler =
+    options.playbookScheduler ||
+    new PlaybookScheduler({
+      storage,
+      orchestrator,
+      bridgeHub,
+      mobileRelay,
+      tickIntervalMs: options.schedulerTickMs || 15_000,
+      autoStart: false,
     });
 
   mobileRelay.setOrchestrator(orchestrator);
@@ -322,7 +365,8 @@ export function createGatewayServer(options = {}) {
             ok: true,
             status: 'healthy',
             service: 'harley-gateway',
-            version: '1.0.0',
+            version: HARLEY_VERSION || '2.0.0',
+            persistenceBackend: storage?.backend || 'memory',
             firewall: firewall.policy?.mode || 'balanced',
             bridgeConnected: bridgeHub.extensionClients.size > 0,
             uptimeMs: Date.now() - startedAt,
@@ -336,6 +380,9 @@ export function createGatewayServer(options = {}) {
         const fwStatus = firewall.getStatus();
         const skills = skillRegistry.listSkills();
         const modelSummary = getModelCatalogSafe(modelRouter);
+        const memorySnapshot = memoryStore ? memoryStore.readMemory() : null;
+        const playbooksList = playbookScheduler ? playbookScheduler.listPlaybooks() : [];
+        const exportsList = orchestrator.listExports(200);
         const docsStatus = Array.from(ALLOWED_GOVERNANCE_DOCS).map((docName) => {
           const full = path.join(repoRoot, docName);
           const exists = fs.existsSync(full);
@@ -352,7 +399,12 @@ export function createGatewayServer(options = {}) {
           {
             ok: true,
             service: 'harley-gateway',
-            version: '1.0.0',
+            version: HARLEY_VERSION || '2.0.0',
+            persistenceBackend: storage?.backend || 'memory',
+            storage: typeof storage?.getStats === 'function' ? storage.getStats() : null,
+            playbookCount: playbooksList.length,
+            exportsCount: exportsList.length,
+            memoryLoaded: Boolean(memorySnapshot && typeof memorySnapshot.content === 'string'),
             host,
             port: getActualPort(),
             uptimeMs: Date.now() - startedAt,
@@ -392,6 +444,7 @@ export function createGatewayServer(options = {}) {
           provider: body.provider || null,
           mode: body.mode || body.taskType || body.route || null,
           target: body.target || body.browserTarget || 'auto',
+          isScheduled: Boolean(body.isScheduled),
           metadata: body.metadata || {},
         });
         const statusCode = result.blocked ? 200 : result.error ? 400 : 200;
@@ -625,8 +678,203 @@ export function createGatewayServer(options = {}) {
           toolName: body.toolName ?? body.tool ?? '',
           args: body.args ?? null,
           skillId: body.skillId ?? null,
+          isScheduled: Boolean(body.isScheduled),
         });
         return sendJson(res, 200, { ok: true, ...result }, req);
+      }
+
+      // =========================================================
+      // 5B. PERSISTENT MEMORY (`.harley-data/memory.md` + DLP GUARD)
+      // =========================================================
+      if (method === 'GET' && pathname === '/api/memory') {
+        const mem = memoryStore.readMemory();
+        return sendJson(
+          res,
+          200,
+          {
+            ok: true,
+            dlpProtected: true,
+            ...mem,
+          },
+          req
+        );
+      }
+
+      if (method === 'PUT' && pathname === '/api/memory') {
+        const body = await readJsonBody(req);
+        const content = body.content ?? body.markdown;
+        if (typeof content !== 'string') {
+          return sendJson(res, 400, { ok: false, error: 'Memory content must be a markdown string' }, req);
+        }
+
+        const dlpCheck = memoryDlpGuard(content);
+        if (
+          dlpCheck &&
+          (dlpCheck.allowed === false ||
+            dlpCheck.blocked === true ||
+            (Array.isArray(dlpCheck.findings) && dlpCheck.findings.length > 0))
+        ) {
+          return sendJson(
+            res,
+            400,
+            {
+              ok: false,
+              blocked: true,
+              error: 'Blocked by Harley Firewall Memory DLP Guard: sensitive secrets cannot be saved into memory.md',
+              findings: dlpCheck.findings || [],
+              redactedText: dlpCheck.redactedText || undefined,
+            },
+            req
+          );
+        }
+
+        const writeRes = memoryStore.writeMemory(content, { dlpGuard: memoryDlpGuard });
+        if (!writeRes.ok || writeRes.blocked) {
+          return sendJson(
+            res,
+            400,
+            {
+              ok: false,
+              blocked: true,
+              error: writeRes.reason || 'Blocked by Harley Firewall Memory DLP Guard',
+              findings: writeRes.findings || [],
+            },
+            req
+          );
+        }
+
+        bridgeHub.broadcastToDesktop({
+          type: 'memory.updated',
+          updatedAt: writeRes.updatedAt,
+          formProfile: writeRes.formProfile,
+          timestamp: new Date().toISOString(),
+        });
+
+        return sendJson(res, 200, { ok: true, dlpProtected: true, ...writeRes }, req);
+      }
+
+      // =========================================================
+      // 5C. PLAYBOOKS & FAIL-SAFE SCHEDULER
+      // =========================================================
+      if (method === 'GET' && pathname === '/api/playbooks') {
+        const limit = Number(urlObj.searchParams.get('runsLimit') || 30);
+        return sendJson(
+          res,
+          200,
+          {
+            ok: true,
+            playbooks: playbookScheduler.listPlaybooks(),
+            runs: playbookScheduler.listPlaybookRuns(null, limit),
+          },
+          req
+        );
+      }
+
+      if (method === 'POST' && pathname === '/api/playbooks') {
+        const body = await readJsonBody(req);
+        const playbook = playbookScheduler.savePlaybook(body);
+        return sendJson(res, 200, { ok: true, playbook }, req);
+      }
+
+      if (method === 'POST' && pathname === '/api/playbooks/from-task') {
+        const body = await readJsonBody(req);
+        const refId = body.taskId || body.sessionId || body.taskIdOrSessionId;
+        const playbook = playbookScheduler.createPlaybookFromTask(refId, {
+          name: body.name,
+          description: body.description,
+          scheduleIntervalMs: body.scheduleIntervalMs,
+          scheduleCronOrIntervalMs: body.scheduleCronOrIntervalMs,
+          allowedDomains: body.allowedDomains,
+        });
+        return sendJson(res, 200, { ok: true, playbook }, req);
+      }
+
+      const playbookRunMatch = pathname.match(/^\/api\/playbooks\/([^/]+)\/run$/);
+      if (method === 'POST' && playbookRunMatch) {
+        const playbookId = decodeURIComponent(playbookRunMatch[1]);
+        const body = await readJsonBody(req);
+        const runRes = await playbookScheduler.runPlaybook(playbookId, {
+          isScheduled: Boolean(body.isScheduled),
+          target: body.target || null,
+          model: normalizeModelId(body.model, modelRouter),
+          provider: body.provider || null,
+        });
+        return sendJson(res, runRes.statusCode || 200, runRes, req);
+      }
+
+      const playbookScheduleMatch = pathname.match(/^\/api\/playbooks\/([^/]+)\/schedule$/);
+      if (method === 'POST' && playbookScheduleMatch) {
+        const playbookId = decodeURIComponent(playbookScheduleMatch[1]);
+        const body = await readJsonBody(req);
+        const updated = playbookScheduler.schedulePlaybook(playbookId, body);
+        if (!updated) {
+          return sendJson(res, 404, { ok: false, error: `Playbook "${playbookId}" not found` }, req);
+        }
+        return sendJson(res, 200, { ok: true, playbook: updated }, req);
+      }
+
+      const playbookItemMatch = pathname.match(/^\/api\/playbooks\/([^/]+)$/);
+      if (method === 'DELETE' && playbookItemMatch) {
+        const playbookId = decodeURIComponent(playbookItemMatch[1]);
+        const deleted = playbookScheduler.deletePlaybook(playbookId);
+        if (!deleted) {
+          return sendJson(res, 404, { ok: false, error: `Playbook "${playbookId}" not found` }, req);
+        }
+        return sendJson(res, 200, { ok: true, deleted: true, id: playbookId }, req);
+      }
+
+      // =========================================================
+      // 5D. RESEARCH EXPORTS (.md / .csv / .json)
+      // =========================================================
+      if (method === 'GET' && pathname === '/api/exports') {
+        const limit = Number(urlObj.searchParams.get('limit') || 50);
+        return sendJson(
+          res,
+          200,
+          {
+            ok: true,
+            exports: orchestrator.listExports(limit),
+          },
+          req
+        );
+      }
+
+      if (method === 'POST' && pathname === '/api/exports') {
+        const body = await readJsonBody(req);
+        const record = orchestrator.createExport(body, {
+          taskId: body.taskId || null,
+          sessionId: body.sessionId || null,
+        });
+        return sendJson(res, 200, { ok: true, export: record }, req);
+      }
+
+      const exportDownloadMatch = pathname.match(/^\/api\/exports\/([^/]+)\/download$/);
+      if (method === 'GET' && exportDownloadMatch) {
+        const exportId = decodeURIComponent(exportDownloadMatch[1]);
+        const record = orchestrator.getExport(exportId);
+        if (!record || !record.filePath) {
+          return sendJson(res, 404, { ok: false, error: `Export "${exportId}" not found` }, req);
+        }
+        const resolvedExportsDir = path.resolve(orchestrator.exportsDir);
+        const resolvedFile = path.resolve(record.filePath);
+        if (
+          !resolvedFile.startsWith(resolvedExportsDir + path.sep) ||
+          !fs.existsSync(resolvedFile) ||
+          !fs.statSync(resolvedFile).isFile()
+        ) {
+          return sendJson(res, 404, { ok: false, error: 'Export file not found on disk' }, req);
+        }
+        const content = fs.readFileSync(resolvedFile);
+        const safeDownloadName = path.basename(record.filename || resolvedFile).replace(/["\r\n]/g, '');
+        setCommonHeaders(res, req);
+        res.writeHead(200, {
+          'Content-Type': record.mimeType || 'application/octet-stream',
+          'Content-Length': content.length,
+          'Content-Disposition': `attachment; filename="${safeDownloadName}"`,
+          'Cache-Control': 'no-cache',
+        });
+        res.end(content);
+        return;
       }
 
       // =========================================================
@@ -914,6 +1162,9 @@ export function createGatewayServer(options = {}) {
     }
     const boundPort = getActualPort();
     mobileRelay.setPort(boundPort);
+    if (options.enableScheduler !== false) {
+      playbookScheduler.start();
+    }
     return {
       host,
       port: boundPort,
@@ -921,10 +1172,13 @@ export function createGatewayServer(options = {}) {
       wsBridgeUrl: `ws://${host}:${boundPort}/ws/bridge`,
       wsDesktopUrl: `ws://${host}:${boundPort}/ws/desktop`,
       wsMobileUrl: `ws://${host}:${boundPort}/ws/mobile`,
+      version: HARLEY_VERSION || '2.0.0',
+      persistenceBackend: storage?.backend || 'memory',
     };
   }
 
   async function stop() {
+    playbookScheduler.stop();
     // Close SSE streams cleanly
     for (const client of mobileRelay.sseClients) {
       try {
@@ -939,17 +1193,27 @@ export function createGatewayServer(options = {}) {
       if (!httpServer.listening) return resolve();
       httpServer.close(() => resolve());
     });
+    if (storage && typeof storage.close === 'function') {
+      try {
+        storage.close();
+      } catch {
+        // ignore already closed storage
+      }
+    }
   }
 
   return {
     httpServer,
     wss,
+    storage,
+    memoryStore,
     firewall,
     modelRouter,
     skillRegistry,
     bridgeHub,
     mobileRelay,
     orchestrator,
+    playbookScheduler,
     start,
     stop,
     close: stop,
@@ -1009,12 +1273,44 @@ function normalizeModelId(rawModel, modelRouter) {
 function enrichApprovalRecord(record) {
   if (!record || typeof record !== 'object') return record;
   const actionObj = record.action && typeof record.action === 'object' ? record.action : {};
+  const argsObj = actionObj.args && typeof actionObj.args === 'object' ? actionObj.args : {};
   const reasonsArr = Array.isArray(record.reasons) ? record.reasons : [];
   const reasonText = reasonsArr.join('; ') || actionObj.contentPreview || 'Action requires Human-in-the-Loop approval';
   const riskScore = Number(record.riskScore ?? 50);
   const severity = riskScore >= 80 ? 'critical' : riskScore >= 60 ? 'high' : riskScore >= 35 ? 'medium' : 'low';
   const toolName = actionObj.toolName || actionObj.type || 'agent_action';
-  const targetUrl = actionObj.targetUrl || '';
+  const targetUrl = actionObj.targetUrl || argsObj.url || argsObj.targetUrl || '';
+  const isScheduled = Boolean(
+    record.isScheduled ||
+      actionObj.isScheduled ||
+      actionObj.source === 'playbook_scheduler' ||
+      record.mutationPreview?.isScheduled
+  );
+
+  let mutationPreview = record.mutationPreview || actionObj.mutationPreview || null;
+  if (!mutationPreview && (argsObj.buttonLabel || argsObj.label || argsObj.filledFields || argsObj.isStateMutating || isScheduled)) {
+    let domain = '';
+    try {
+      if (targetUrl) domain = new URL(targetUrl).hostname;
+    } catch {
+      domain = '';
+    }
+    mutationPreview = {
+      buttonLabel: argsObj.buttonLabel || argsObj.label || argsObj.selector || toolName,
+      targetUrl,
+      domain,
+      filledFields: Array.isArray(argsObj.filledFields) ? argsObj.filledFields : [],
+      isScheduled,
+      summary: reasonText,
+    };
+  } else if (mutationPreview && typeof mutationPreview === 'object') {
+    mutationPreview = {
+      ...mutationPreview,
+      targetUrl: mutationPreview.targetUrl || targetUrl,
+      isScheduled: Boolean(mutationPreview.isScheduled ?? isScheduled),
+      filledFields: Array.isArray(mutationPreview.filledFields) ? mutationPreview.filledFields : [],
+    };
+  }
 
   return {
     ...record,
@@ -1027,6 +1323,8 @@ function enrichApprovalRecord(record) {
     summary: reasonText,
     threatScore: riskScore,
     severity,
+    isScheduled,
+    mutationPreview,
     requestedAt: record.createdAt,
     source: actionObj.source || 'agent',
   };

@@ -91,7 +91,7 @@ function startFallbackStaticServer() {
 
     if (urlPath === '/api/health') {
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-      res.end(JSON.stringify({ ok: true, mode: 'desktop-preview-standalone', service: 'harley-desktop-launcher' }));
+      res.end(JSON.stringify({ ok: true, version: '2.0.0', mode: 'desktop-preview-standalone', service: 'harley-desktop-launcher' }));
       return;
     }
 
@@ -168,7 +168,7 @@ async function tryStartGateway() {
 async function main() {
   if (await checkAlreadyRunning()) {
     console.log('');
-    console.log('  ⚡ Harley Gateway is already running!');
+    console.log('  ⚡ AgentHarley v2.0 Desktop Studio + Core Gateway already running!');
     console.log(`  🖥  Desktop Studio : ${BASE_URL}/`);
     console.log(`  📱 Mobile PWA     : ${BASE_URL}/mobile`);
     console.log('');
@@ -178,20 +178,22 @@ async function main() {
   const gatewayResult = await tryStartGateway();
   if (gatewayResult.started) {
     console.log('');
-    console.log('  ⚡ Harley Desktop Studio + Core Gateway Online');
+    console.log('  ⚡ AgentHarley v2.0 Desktop Studio + Core Gateway Online (Upgraded from v1.0)');
     console.log(`  🖥  Desktop Studio : ${BASE_URL}/`);
     console.log(`  📱 Mobile PWA     : ${BASE_URL}/mobile`);
     console.log(`  🔌 Bridge WS      : ws://${HOST}:${PORT}/ws/bridge`);
     console.log(`  🛡  Firewall API   : ${BASE_URL}/api/firewall/status`);
+    console.log(`  📚 Playbooks API  : ${BASE_URL}/api/playbooks`);
+    console.log(`  🧠 Memory & Export: ${BASE_URL}/api/memory · ${BASE_URL}/api/exports`);
     console.log('');
     return;
   }
 
   await startFallbackStaticServer();
   console.log('');
-  console.log('  ⚡ Harley Desktop Studio (Standalone UI Preview Mode)');
+  console.log('  ⚡ AgentHarley v2.0 Desktop Studio (Standalone UI Preview Mode · Upgraded from v1.0)');
   console.log(`  🖥  Desktop Studio : ${BASE_URL}/`);
-  console.log('  ℹ  Core Gateway not detected yet — running UI with interactive preview mode.');
+  console.log('  ℹ  Core Gateway not detected yet — running v2.0 UI with interactive sandbox preview.');
   console.log('');
 }
 

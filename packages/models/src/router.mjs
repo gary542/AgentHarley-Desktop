@@ -40,6 +40,93 @@ export const ROUTING_MODES = Object.freeze([
   'privacy-local',
 ]);
 
+/**
+ * Normalize multi-turn conversation messages so assistant `toolCalls` / `tool_calls`
+ * and `role: 'tool'` results (`toolCallId`, `name`, `content`) pass consistently
+ * to OpenAI-compatible, Anthropic, Gemini, and Harley Local Core adapters.
+ */
+export function normalizeConversationMessages(messages = []) {
+  return (messages || []).filter(Boolean).map((m) => {
+    if (m.role === 'tool') {
+      const normalized = {
+        role: 'tool',
+        toolCallId: m.toolCallId || m.tool_call_id || 'call_0',
+        content: typeof m.content === 'string' ? m.content : JSON.stringify(m.content ?? ''),
+      };
+      if (m.name) normalized.name = m.name;
+      return normalized;
+    }
+
+    if (m.role === 'assistant') {
+      const rawCalls = Array.isArray(m.toolCalls)
+        ? m.toolCalls
+        : Array.isArray(m.tool_calls)
+          ? m.tool_calls
+          : null;
+      const normalized = {
+        role: 'assistant',
+        content: m.content == null ? '' : (typeof m.content === 'string' ? m.content : JSON.stringify(m.content)),
+      };
+      if (rawCalls && rawCalls.length > 0) {
+        normalized.toolCalls = rawCalls.map((tc, idx) => {
+          const fnName = tc.function?.name || tc.name || `tool_${idx}`;
+          const rawArgs = tc.function?.arguments ?? tc.arguments ?? tc.input ?? tc.args ?? {};
+          let parsedArgs = rawArgs;
+          if (typeof rawArgs === 'string') {
+            try {
+              parsedArgs = JSON.parse(rawArgs);
+            } catch {
+              parsedArgs = {};
+            }
+          }
+          return {
+            id: tc.id || `call_${idx}`,
+            name: fnName,
+            arguments: parsedArgs && typeof parsedArgs === 'object' ? parsedArgs : {},
+          };
+        });
+      }
+      return normalized;
+    }
+
+    return {
+      role: m.role || 'user',
+      content: m.content == null ? '' : (typeof m.content === 'string' ? m.content : JSON.stringify(m.content)),
+    };
+  });
+}
+
+/**
+ * Build a canonical multi-turn assistant message from a `router.complete()` response.
+ */
+export function createAssistantToolMessage(response = {}) {
+  const msg = {
+    role: 'assistant',
+    content: response.content || '',
+  };
+  if (Array.isArray(response.toolCalls) && response.toolCalls.length > 0) {
+    msg.toolCalls = response.toolCalls.map((tc) => ({
+      id: tc.id,
+      name: tc.name,
+      arguments: tc.arguments || {},
+    }));
+  }
+  return msg;
+}
+
+/**
+ * Build a canonical multi-turn `role: 'tool'` observation message.
+ */
+export function createToolResultMessage({ toolCallId, name = '', content = '' } = {}) {
+  const msg = {
+    role: 'tool',
+    toolCallId: toolCallId || 'call_0',
+    content: typeof content === 'string' ? content : JSON.stringify(content ?? ''),
+  };
+  if (name) msg.name = name;
+  return msg;
+}
+
 export class ModelRouter {
   constructor(options = {}) {
     this.vault = options.vault || new SecretVault(options.vaultOptions || {});
@@ -453,13 +540,14 @@ export class ModelRouter {
       throw new Error(`No available models found for routing mode "${task}"`);
     }
 
+    const normalizedMessages = normalizeConversationMessages(messages);
     const attempts = [];
     for (let i = 0; i < candidates.length; i++) {
       const candidate = candidates[i];
       const t0 = Date.now();
       try {
         const res = await this._invokeModel(candidate, {
-          messages,
+          messages: normalizedMessages,
           tools,
           temperature,
           maxTokens,

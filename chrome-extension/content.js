@@ -1,28 +1,44 @@
 /**
- * Harley Extension Bridge — Scoped Content Script
+ * AgentHarley v2.0 Extension Bridge — Scoped Content Script
  *
  * Injected dynamically ONLY into user-authorized tabs via chrome.scripting.
  * Responsibilities:
  *  1. Build OpenClaw-style compact Accessibility (a11y) Tree Snapshots with
  *     deterministic [ref=eN] handles, hidden-node stripping, and zero-width /
  *     bidirectional Unicode sanitization against indirect DOM prompt injection.
- *  2. Execute scoped DOM actions (click, type, scroll, extract_text,
- *     extract_links, page_metadata) by [ref=eN] handle or CSS selector.
- *  3. Render an isolated Shadow DOM Charcoal & Molten Amber floating activity
- *     pill ("HARLEY ACTIVE · <action>") with a glowing amber pulse and a
+ *  2. Execute React/Vue/Angular SPA-safe scoped DOM actions (click, type,
+ *     select_option, press_key, wait_for, scroll, extract_text, extract_links,
+ *     extract_table, page_metadata) by [ref=eN] handle or CSS selector.
+ *  3. Track non-sensitive session-filled form fields and detect state-mutating
+ *     submit intent for Two-Tier HITL previews (never storing passwords/secrets).
+ *  4. Render an isolated Shadow DOM Charcoal & Molten Amber floating activity
+ *     pill ("HARLEY v2 · <action>") with a glowing amber pulse and a
  *     one-click "Pause" button, smoothly fading out when idle.
  */
 
 (() => {
-  if (window.__HARLEY_CONTENT_BRIDGE_V1__) {
+  if (window.__HARLEY_CONTENT_BRIDGE_V2__) {
     return;
   }
+  window.__HARLEY_CONTENT_BRIDGE_V2__ = true;
   window.__HARLEY_CONTENT_BRIDGE_V1__ = true;
 
+  const CONTENT_BRIDGE_VERSION = "2.0.0";
   const PILL_HOST_ID = "harley-activity-pill-host";
 
   // Maps ref handles ("e1", "e2", ...) from the latest a11y snapshot to live DOM Elements
   const refToElement = new Map();
+
+  // Tracks non-sensitive form fields typed/selected during this tab session for
+  // Two-Tier mutation previews. Passwords, OTPs, payment fields & secrets are NEVER stored.
+  const recentFilledFields = new Map();
+  const MAX_TRACKED_FILLED_FIELDS = 25;
+
+  const MUTATION_INTENT_REGEX =
+    /\b(submit|send|post|publish|confirm|pay|purchase|checkout|place\s+order|delete|remove|transfer|wire|authorize|approve)\b/i;
+
+  const SECRET_VALUE_REGEX =
+    /^(sk-[a-zA-Z0-9_-]{16,}|ghp_[a-zA-Z0-9]{20,}|AKIA[0-9A-Z]{16}|eyJ[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{10,}|-----BEGIN [A-Z ]+PRIVATE KEY-----)|\b(?:\d[ -]*?){13,19}\b/;
 
   // Zero-width, invisible formatting, BiDi override, and Unicode tag chars used in DOM prompt injection
   const INVISIBLE_CHAR_REGEX =
@@ -547,6 +563,111 @@
   }
 
   // -------------------------------------------------------------------------
+  // Two-Tier Mutation Detection & Non-Sensitive Form Field Tracking
+  // -------------------------------------------------------------------------
+
+  function getFieldDisplayLabel(el, fallback = "field") {
+    const accessible = computeAccessibleName(el, 80, null);
+    if (accessible) return accessible;
+    const attr =
+      el.getAttribute("name") ||
+      el.getAttribute("placeholder") ||
+      el.id ||
+      fallback;
+    return sanitizeText(String(attr || fallback), 80) || fallback;
+  }
+
+  function recordFilledField(el, rawValue, fallbackKey = "field") {
+    if (!el || isSensitiveField(el)) return;
+    const strVal = typeof rawValue === "string" ? rawValue : String(rawValue ?? "");
+    if (!strVal.trim()) return;
+    // Defense-in-depth: never store credential-like tokens or card numbers in preview history
+    if (SECRET_VALUE_REGEX.test(strVal.trim())) return;
+
+    const label = getFieldDisplayLabel(el, fallbackKey);
+    const key =
+      el.getAttribute("name") ||
+      el.id ||
+      label.toLowerCase() ||
+      fallbackKey;
+
+    const valuePreview = sanitizeText(strVal, 80);
+    if (!valuePreview) return;
+
+    // Refresh insertion order so most recently filled fields stay at the tail
+    if (recentFilledFields.has(key)) {
+      recentFilledFields.delete(key);
+    }
+    recentFilledFields.set(key, { label, valuePreview });
+
+    while (recentFilledFields.size > MAX_TRACKED_FILLED_FIELDS) {
+      const oldestKey = recentFilledFields.keys().next().value;
+      recentFilledFields.delete(oldestKey);
+    }
+  }
+
+  function getFilledFieldsSnapshot() {
+    return Array.from(recentFilledFields.values()).map(({ label, valuePreview }) => ({
+      label,
+      valuePreview,
+    }));
+  }
+
+  function detectStateMutatingTarget(el) {
+    if (!el || el.nodeType !== Node.ELEMENT_NODE) {
+      return { isStateMutating: false, buttonLabel: "" };
+    }
+
+    const trigger =
+      el.closest('button, input[type="submit"], input[type="button"], [role="button"], a[href]') ||
+      el;
+
+    const tag = trigger.tagName;
+    const inputType = (trigger.getAttribute("type") || "").toLowerCase();
+
+    const rawLabel =
+      trigger.getAttribute("aria-label") ||
+      (tag === "INPUT" ? trigger.value : "") ||
+      trigger.innerText ||
+      trigger.textContent ||
+      trigger.getAttribute("title") ||
+      el.innerText ||
+      el.getAttribute("aria-label") ||
+      trigger.tagName;
+    const buttonLabel = sanitizeText(String(rawLabel || ""), 80);
+
+    const isExplicitSubmit =
+      (tag === "BUTTON" && inputType === "submit") ||
+      (tag === "INPUT" && inputType === "submit") ||
+      (tag === "BUTTON" && !trigger.hasAttribute("type") && Boolean(trigger.closest("form")));
+
+    const matchesIntentText = MUTATION_INTENT_REGEX.test(buttonLabel);
+    const isStateMutating = Boolean(isExplicitSubmit || matchesIntentText);
+
+    return { isStateMutating, buttonLabel };
+  }
+
+  function dispatchSpaInputEvents(el, { data = null, inputType = "insertText", blur = true } = {}) {
+    let inputEvt;
+    try {
+      inputEvt = new InputEvent("input", {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        data,
+        inputType,
+      });
+    } catch {
+      inputEvt = new Event("input", { bubbles: true, cancelable: true });
+    }
+    el.dispatchEvent(inputEvt);
+    el.dispatchEvent(new Event("change", { bubbles: true, cancelable: true }));
+    if (blur) {
+      el.dispatchEvent(new FocusEvent("blur", { bubbles: true, cancelable: false }));
+    }
+  }
+
+  // -------------------------------------------------------------------------
   // Scoped DOM Actions
   // -------------------------------------------------------------------------
 
@@ -561,6 +682,9 @@
     if (el.disabled || el.getAttribute("aria-disabled") === "true") {
       return { ok: false, error: `Target element (${resolved.via}) is disabled.` };
     }
+
+    const mutationInfo = detectStateMutatingTarget(el);
+    const filledFields = getFilledFieldsSnapshot();
 
     el.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
     flashAmberTargetRing(el);
@@ -577,7 +701,10 @@
     el.dispatchEvent(new MouseEvent("mouseup", mouseInit));
     el.click();
 
-    const label = sanitizeText(el.innerText || el.getAttribute("aria-label") || el.tagName, 80);
+    const label =
+      mutationInfo.buttonLabel ||
+      sanitizeText(el.innerText || el.getAttribute("aria-label") || el.tagName, 80);
+
     return {
       ok: true,
       data: {
@@ -585,7 +712,10 @@
         target: resolved.via,
         tag: el.tagName.toLowerCase(),
         label,
-        summary: `Clicked ${resolved.via} (${label || el.tagName.toLowerCase()})`,
+        buttonLabel: label,
+        isStateMutating: mutationInfo.isStateMutating,
+        filledFields,
+        summary: `Clicked ${resolved.via} (${label || el.tagName.toLowerCase()})${mutationInfo.isStateMutating ? " [state-mutating]" : ""}`,
       },
     };
   }
@@ -618,25 +748,40 @@
     flashAmberTargetRing(el);
     el.focus();
 
+    let finalValue = text;
+
     if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") {
       const proto =
         el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
       const descriptor = Object.getOwnPropertyDescriptor(proto, "value");
-      const nextVal = clearFirst ? text : `${el.value || ""}${text}`;
+      const prevVal = el.value || "";
+      finalValue = clearFirst ? text : `${prevVal}${text}`;
+
       if (descriptor && typeof descriptor.set === "function") {
-        descriptor.set.call(el, nextVal);
+        descriptor.set.call(el, finalValue);
       } else {
-        el.value = nextVal;
+        el.value = finalValue;
       }
-      el.dispatchEvent(new Event("input", { bubbles: true }));
-      el.dispatchEvent(new Event("change", { bubbles: true }));
+
+      // Notify React 16+ internal value tracker so controlled inputs always fire onChange
+      const tracker = el._valueTracker;
+      if (tracker && typeof tracker.setValue === "function") {
+        tracker.setValue(prevVal);
+      }
+
+      dispatchSpaInputEvents(el, {
+        data: text,
+        inputType: clearFirst ? "insertReplacementText" : "insertText",
+        blur: !submit,
+      });
     } else if (el.isContentEditable) {
-      if (clearFirst) {
-        el.textContent = text;
-      } else {
-        el.textContent = `${el.textContent || ""}${text}`;
-      }
-      el.dispatchEvent(new Event("input", { bubbles: true }));
+      finalValue = clearFirst ? text : `${el.textContent || ""}${text}`;
+      el.textContent = finalValue;
+      dispatchSpaInputEvents(el, {
+        data: text,
+        inputType: clearFirst ? "insertReplacementText" : "insertText",
+        blur: !submit,
+      });
     } else {
       return {
         ok: false,
@@ -644,28 +789,604 @@
       };
     }
 
+    // Track non-sensitive form field value for Two-Tier mutation previews
+    recordFilledField(el, finalValue, resolved.via);
+
     if (submit) {
-      el.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, bubbles: true })
-      );
-      el.dispatchEvent(
-        new KeyboardEvent("keyup", { key: "Enter", code: "Enter", keyCode: 13, bubbles: true })
-      );
+      const enterInit = {
+        key: "Enter",
+        code: "Enter",
+        keyCode: 13,
+        which: 13,
+        bubbles: true,
+        cancelable: true,
+      };
+      el.dispatchEvent(new KeyboardEvent("keydown", enterInit));
+      el.dispatchEvent(new KeyboardEvent("keypress", enterInit));
+      el.dispatchEvent(new KeyboardEvent("keyup", enterInit));
       if (el.form && typeof el.form.requestSubmit === "function") {
         el.form.requestSubmit();
       }
+      el.dispatchEvent(new FocusEvent("blur", { bubbles: true, cancelable: false }));
     }
 
+    const fieldLabel = getFieldDisplayLabel(el, resolved.via);
     return {
       ok: true,
       data: {
         typed: true,
         target: resolved.via,
+        label: fieldLabel,
         characters: text.length,
         submitted: submit,
-        summary: `Typed ${text.length} chars into ${resolved.via}`,
+        isStateMutating: submit,
+        filledFields: getFilledFieldsSnapshot(),
+        summary: `Typed ${text.length} chars into ${fieldLabel || resolved.via}`,
       },
     };
+  }
+
+  function findAriaOptionElement(trigger, wantedValue, wantedLabel) {
+    const normValue = wantedValue ? wantedValue.trim().toLowerCase() : "";
+    const normLabel = wantedLabel ? wantedLabel.trim().toLowerCase() : "";
+
+    const containers = [];
+    const controlsId = trigger.getAttribute("aria-controls") || trigger.getAttribute("aria-owns");
+    if (controlsId) {
+      for (const id of controlsId.split(/\s+/)) {
+        const node = document.getElementById(id);
+        if (node) containers.push(node);
+      }
+    }
+    const ownRole = (trigger.getAttribute("role") || "").toLowerCase();
+    if (ownRole === "listbox") {
+      containers.push(trigger);
+    }
+    if (containers.length === 0) {
+      document.querySelectorAll('[role="listbox"], [role="menu"]').forEach((node) => {
+        if (!isElementVisiblyHidden(node) && !node.closest(`#${PILL_HOST_ID}`)) {
+          containers.push(node);
+        }
+      });
+    }
+
+    const candidates = [];
+    for (const container of containers) {
+      const opts = container.querySelectorAll('[role="option"], [role="menuitem"], li, option');
+      for (const opt of opts) {
+        if (!isElementVisiblyHidden(opt) && !opt.closest(`#${PILL_HOST_ID}`)) {
+          candidates.push(opt);
+        }
+      }
+    }
+
+    const matchCandidate = (exact) => {
+      for (const opt of candidates) {
+        const optText = sanitizeText(opt.innerText || opt.textContent || opt.getAttribute("aria-label") || "", 120).toLowerCase();
+        const optVal = (opt.getAttribute("data-value") || opt.getAttribute("value") || "").trim().toLowerCase();
+        if (exact) {
+          if (normValue && (optVal === normValue || optText === normValue)) return opt;
+          if (normLabel && optText === normLabel) return opt;
+        } else {
+          if (normValue && (optVal.includes(normValue) || optText.includes(normValue))) return opt;
+          if (normLabel && optText.includes(normLabel)) return opt;
+        }
+      }
+      return null;
+    };
+
+    return matchCandidate(true) || matchCandidate(false);
+  }
+
+  async function performSelectOption(params = {}) {
+    const resolved = resolveElement(params);
+    if (!resolved.ok) return { ok: false, error: resolved.error };
+    const el = resolved.element;
+
+    if (isElementVisiblyHidden(el)) {
+      return { ok: false, error: `Target element (${resolved.via}) is hidden.` };
+    }
+    if (el.disabled || el.getAttribute("aria-disabled") === "true") {
+      return { ok: false, error: `Target element (${resolved.via}) is disabled.` };
+    }
+    if (isSensitiveField(el)) {
+      return {
+        ok: false,
+        code: -32001,
+        error: "FIREWALL_SENSITIVE_FIELD: Refusing to modify a sensitive field.",
+      };
+    }
+
+    const wantedValue =
+      typeof params.value === "string" || typeof params.value === "number"
+        ? String(params.value)
+        : "";
+    const wantedLabel =
+      typeof params.label === "string"
+        ? params.label
+        : typeof params.option === "string"
+          ? params.option
+          : typeof params.text === "string"
+            ? params.text
+            : "";
+
+    if (!wantedValue && !wantedLabel) {
+      return { ok: false, error: "Provide 'value' or 'label' to select an option." };
+    }
+
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    flashAmberTargetRing(el);
+    el.focus();
+
+    // Native <select> element (React/Vue/Angular-safe prototype value setter)
+    if (el.tagName === "SELECT") {
+      const options = Array.from(el.options);
+      const normValue = wantedValue.trim().toLowerCase();
+      const normLabel = wantedLabel.trim().toLowerCase();
+
+      let matched = null;
+      if (wantedValue) {
+        matched =
+          options.find((o) => o.value === wantedValue) ||
+          options.find((o) => o.value.trim().toLowerCase() === normValue);
+      }
+      if (!matched && wantedLabel) {
+        matched =
+          options.find((o) => sanitizeText(o.label || o.text || "", 120).toLowerCase() === normLabel) ||
+          options.find((o) => sanitizeText(o.label || o.text || "", 120).toLowerCase().includes(normLabel));
+      }
+      if (!matched && wantedValue) {
+        matched = options.find((o) =>
+          sanitizeText(o.label || o.text || "", 120).toLowerCase().includes(normValue)
+        );
+      }
+
+      if (!matched) {
+        const available = options
+          .slice(0, 12)
+          .map((o) => `${o.value} (${sanitizeText(o.text, 40)})`)
+          .join(", ");
+        return {
+          ok: false,
+          error: `No matching <option> found for value="${wantedValue}" label="${wantedLabel}". Available: ${available}`,
+        };
+      }
+      if (matched.disabled) {
+        return { ok: false, error: `Matched option "${matched.text}" is disabled.` };
+      }
+
+      const prevVal = el.value;
+      const descriptor = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+      if (descriptor && typeof descriptor.set === "function") {
+        descriptor.set.call(el, matched.value);
+      } else {
+        el.value = matched.value;
+      }
+      matched.selected = true;
+
+      const tracker = el._valueTracker;
+      if (tracker && typeof tracker.setValue === "function") {
+        tracker.setValue(prevVal);
+      }
+
+      dispatchSpaInputEvents(el, {
+        data: matched.value,
+        inputType: "insertReplacementText",
+        blur: true,
+      });
+
+      const selectedText = sanitizeText(matched.text || matched.label || matched.value, 80);
+      recordFilledField(el, selectedText, resolved.via);
+
+      return {
+        ok: true,
+        data: {
+          selected: true,
+          target: resolved.via,
+          value: matched.value,
+          label: selectedText,
+          filledFields: getFilledFieldsSnapshot(),
+          summary: `Selected "${selectedText}" in ${resolved.via}`,
+        },
+      };
+    }
+
+    // ARIA combobox / listbox / custom dropdown
+    const role = (el.getAttribute("role") || "").toLowerCase();
+    if (role === "combobox" || role === "listbox" || el.getAttribute("aria-haspopup")) {
+      let optEl = findAriaOptionElement(el, wantedValue, wantedLabel);
+      if (!optEl && el.getAttribute("aria-expanded") !== "true") {
+        el.click();
+        // Wait briefly for SPA dropdown menu to render
+        const deadline = Date.now() + 350;
+        while (!optEl && Date.now() < deadline) {
+          await new Promise((r) => setTimeout(r, 50));
+          optEl = findAriaOptionElement(el, wantedValue, wantedLabel);
+        }
+      }
+
+      if (!optEl) {
+        return {
+          ok: false,
+          error: `No ARIA option matched value="${wantedValue}" label="${wantedLabel}" for ${resolved.via}.`,
+        };
+      }
+
+      flashAmberTargetRing(optEl);
+      optEl.click();
+      dispatchSpaInputEvents(el, {
+        data: wantedValue || wantedLabel,
+        inputType: "insertReplacementText",
+        blur: false,
+      });
+
+      const selectedText = sanitizeText(
+        optEl.innerText || optEl.textContent || optEl.getAttribute("aria-label") || wantedLabel || wantedValue,
+        80
+      );
+      const selectedVal = optEl.getAttribute("data-value") || optEl.getAttribute("value") || selectedText;
+      recordFilledField(el, selectedText, resolved.via);
+
+      return {
+        ok: true,
+        data: {
+          selected: true,
+          via: "aria",
+          target: resolved.via,
+          value: selectedVal,
+          label: selectedText,
+          filledFields: getFilledFieldsSnapshot(),
+          summary: `Selected ARIA option "${selectedText}" in ${resolved.via}`,
+        },
+      };
+    }
+
+    return {
+      ok: false,
+      error: `Target element (${resolved.via}) is not a <select> or ARIA combobox/listbox.`,
+    };
+  }
+
+  const KEY_METADATA = {
+    enter: { key: "Enter", code: "Enter", keyCode: 13, keypress: true },
+    tab: { key: "Tab", code: "Tab", keyCode: 9, keypress: false },
+    escape: { key: "Escape", code: "Escape", keyCode: 27, keypress: false },
+    esc: { key: "Escape", code: "Escape", keyCode: 27, keypress: false },
+    backspace: { key: "Backspace", code: "Backspace", keyCode: 8, keypress: false },
+    delete: { key: "Delete", code: "Delete", keyCode: 46, keypress: false },
+    space: { key: " ", code: "Space", keyCode: 32, keypress: true },
+    " ": { key: " ", code: "Space", keyCode: 32, keypress: true },
+    arrowup: { key: "ArrowUp", code: "ArrowUp", keyCode: 38, keypress: false },
+    arrowdown: { key: "ArrowDown", code: "ArrowDown", keyCode: 40, keypress: false },
+    arrowleft: { key: "ArrowLeft", code: "ArrowLeft", keyCode: 37, keypress: false },
+    arrowright: { key: "ArrowRight", code: "ArrowRight", keyCode: 39, keypress: false },
+    home: { key: "Home", code: "Home", keyCode: 36, keypress: false },
+    end: { key: "End", code: "End", keyCode: 35, keypress: false },
+    pageup: { key: "PageUp", code: "PageUp", keyCode: 33, keypress: false },
+    pagedown: { key: "PageDown", code: "PageDown", keyCode: 34, keypress: false },
+  };
+
+  function parseKeyModifiers(rawModifiers) {
+    const flags = { ctrlKey: false, shiftKey: false, altKey: false, metaKey: false };
+    const names = [];
+    if (Array.isArray(rawModifiers)) {
+      for (const mod of rawModifiers) {
+        const lower = String(mod || "").trim().toLowerCase();
+        if (lower === "ctrl" || lower === "control") {
+          flags.ctrlKey = true;
+          names.push("Control");
+        } else if (lower === "shift") {
+          flags.shiftKey = true;
+          names.push("Shift");
+        } else if (lower === "alt" || lower === "option") {
+          flags.altKey = true;
+          names.push("Alt");
+        } else if (lower === "meta" || lower === "cmd" || lower === "command") {
+          flags.metaKey = true;
+          names.push("Meta");
+        }
+      }
+    } else if (rawModifiers && typeof rawModifiers === "object") {
+      if (rawModifiers.ctrlKey || rawModifiers.ctrl) {
+        flags.ctrlKey = true;
+        names.push("Control");
+      }
+      if (rawModifiers.shiftKey || rawModifiers.shift) {
+        flags.shiftKey = true;
+        names.push("Shift");
+      }
+      if (rawModifiers.altKey || rawModifiers.alt) {
+        flags.altKey = true;
+        names.push("Alt");
+      }
+      if (rawModifiers.metaKey || rawModifiers.meta) {
+        flags.metaKey = true;
+        names.push("Meta");
+      }
+    }
+    return { flags, names };
+  }
+
+  function performPressKey(params = {}) {
+    const rawKey = typeof params.key === "string" ? params.key : "";
+    if (!rawKey) {
+      return { ok: false, error: "Missing required 'key' parameter for browser_press_key." };
+    }
+
+    let targetEl = null;
+    let via = "activeElement";
+    if (params.ref || params.selector) {
+      const resolved = resolveElement(params);
+      if (!resolved.ok) return { ok: false, error: resolved.error };
+      targetEl = resolved.element;
+      via = resolved.via;
+      if (isElementVisiblyHidden(targetEl)) {
+        return { ok: false, error: `Target element (${via}) is hidden.` };
+      }
+      if (targetEl.disabled || targetEl.getAttribute("aria-disabled") === "true") {
+        return { ok: false, error: `Target element (${via}) is disabled.` };
+      }
+      targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      flashAmberTargetRing(targetEl);
+      targetEl.focus?.();
+    } else {
+      targetEl =
+        (document.activeElement && document.activeElement !== document.documentElement
+          ? document.activeElement
+          : document.body) || document.documentElement;
+    }
+
+    const mapped = KEY_METADATA[rawKey.toLowerCase()];
+    const key = mapped ? mapped.key : rawKey;
+    const code =
+      mapped?.code ||
+      (rawKey.length === 1 && /[a-z]/i.test(rawKey)
+        ? `Key${rawKey.toUpperCase()}`
+        : rawKey.length === 1 && /[0-9]/.test(rawKey)
+          ? `Digit${rawKey}`
+          : rawKey);
+    const keyCode = mapped?.keyCode ?? (rawKey.length === 1 ? rawKey.toUpperCase().charCodeAt(0) : 0);
+    const shouldFireKeypress = mapped ? mapped.keypress : rawKey.length === 1;
+    const { flags, names: activeModifiers } = parseKeyModifiers(params.modifiers);
+
+    const filledFields = getFilledFieldsSnapshot();
+    const mutationInfo = detectStateMutatingTarget(targetEl);
+    const isFormEnter =
+      key === "Enter" &&
+      Boolean(targetEl?.closest?.("form")) &&
+      (filledFields.length > 0 || mutationInfo.isStateMutating);
+    const isStateMutating = Boolean(
+      isFormEnter || (key === "Enter" && mutationInfo.isStateMutating)
+    );
+
+    const eventInit = {
+      key,
+      code,
+      keyCode,
+      which: keyCode,
+      charCode: shouldFireKeypress ? (key === "Enter" ? 13 : key.charCodeAt(0)) : 0,
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      view: window,
+      ...flags,
+    };
+
+    const keydownOk = targetEl.dispatchEvent(new KeyboardEvent("keydown", eventInit));
+    if (shouldFireKeypress && keydownOk) {
+      targetEl.dispatchEvent(new KeyboardEvent("keypress", eventInit));
+    }
+
+    // Realistic default key activations if not prevented by page JS
+    if (keydownOk && !flags.ctrlKey && !flags.metaKey && !flags.altKey) {
+      if (key === "Enter") {
+        if (targetEl.tagName === "BUTTON" || targetEl.tagName === "A") {
+          targetEl.click();
+        } else if (
+          targetEl.tagName === "INPUT" &&
+          targetEl.form &&
+          typeof targetEl.form.requestSubmit === "function"
+        ) {
+          targetEl.form.requestSubmit();
+        }
+      } else if (key === "Tab") {
+        const focusables = Array.from(
+          document.querySelectorAll(
+            'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((node) => !isElementVisiblyHidden(node) && !node.closest(`#${PILL_HOST_ID}`));
+        const idx = focusables.indexOf(targetEl);
+        if (focusables.length > 0) {
+          const nextIdx =
+            idx === -1
+              ? 0
+              : (idx + (flags.shiftKey ? -1 : 1) + focusables.length) % focusables.length;
+          focusables[nextIdx]?.focus?.();
+        }
+      }
+    }
+
+    targetEl.dispatchEvent(new KeyboardEvent("keyup", eventInit));
+
+    return {
+      ok: true,
+      data: {
+        pressed: true,
+        key,
+        code,
+        modifiers: activeModifiers,
+        target: via,
+        tag: targetEl?.tagName?.toLowerCase() || "document",
+        isStateMutating,
+        buttonLabel: mutationInfo.buttonLabel || (isFormEnter ? "Enter (Submit Form)" : ""),
+        filledFields,
+        summary: `Pressed ${activeModifiers.length ? `${activeModifiers.join("+")}+` : ""}${key} on ${via}`,
+      },
+    };
+  }
+
+  function performWaitFor(params = {}) {
+    const selector = typeof params.selector === "string" ? params.selector.trim() : "";
+    const text = typeof params.text === "string" ? params.text.trim() : "";
+
+    if (!selector && !text) {
+      return Promise.resolve({
+        ok: false,
+        error: "Provide at least 'selector' or 'text' for browser_wait_for.",
+      });
+    }
+
+    const timeoutMs = Math.min(15000, Math.max(250, Number(params.timeoutMs) || 8000));
+    const startedAt = Date.now();
+    const needle = text.toLowerCase();
+
+    function checkMatch() {
+      if (selector) {
+        let matches;
+        try {
+          matches = document.querySelectorAll(selector);
+        } catch (err) {
+          return { invalidSelector: `Invalid CSS selector '${selector}': ${err.message}` };
+        }
+        for (const el of matches) {
+          if (el.id === PILL_HOST_ID || el.closest(`#${PILL_HOST_ID}`)) continue;
+          if (isElementVisiblyHidden(el)) continue;
+          if (needle) {
+            const content = sanitizeText(el.innerText || el.textContent || "", 2000).toLowerCase();
+            if (!content.includes(needle)) continue;
+          }
+          return { matched: true, element: el };
+        }
+        return null;
+      }
+
+      // Text-only search across visible page text (excluding activity pill)
+      if (document.body) {
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+          acceptNode(node) {
+            const parent = node.parentElement;
+            if (!parent || SKIP_TAGS.has(parent.tagName) || parent.closest(`#${PILL_HOST_ID}`)) {
+              return NodeFilter.FILTER_REJECT;
+            }
+            if (isElementVisiblyHidden(parent)) return NodeFilter.FILTER_REJECT;
+            return NodeFilter.FILTER_ACCEPT;
+          },
+        });
+        let node;
+        let accumulated = "";
+        while ((node = walker.nextNode())) {
+          const piece = sanitizeText(node.nodeValue || "", 1000);
+          if (!piece) continue;
+          if (piece.toLowerCase().includes(needle)) {
+            return { matched: true, element: node.parentElement };
+          }
+          accumulated += ` ${piece}`;
+          if (accumulated.length > 25000) {
+            accumulated = accumulated.slice(-4000);
+          }
+          if (accumulated.toLowerCase().includes(needle)) {
+            return { matched: true, element: node.parentElement };
+          }
+        }
+      }
+      return null;
+    }
+
+    const immediate = checkMatch();
+    if (immediate?.invalidSelector) {
+      return Promise.resolve({ ok: false, error: immediate.invalidSelector });
+    }
+    if (immediate?.matched) {
+      if (immediate.element) flashAmberTargetRing(immediate.element);
+      return Promise.resolve({
+        ok: true,
+        data: {
+          matched: true,
+          selector: selector || null,
+          text: text || null,
+          elapsedMs: Date.now() - startedAt,
+          matchedTag: immediate.element?.tagName?.toLowerCase() || null,
+          matchedText: sanitizeText(immediate.element?.innerText || immediate.element?.textContent || "", 120),
+          summary: `Matched ${selector || `"${text}"`} immediately`,
+        },
+      });
+    }
+
+    return new Promise((resolve) => {
+      let settled = false;
+      let observer = null;
+      let pollInterval = null;
+      let timeoutHandle = null;
+
+      const cleanup = () => {
+        if (observer) {
+          observer.disconnect();
+          observer = null;
+        }
+        if (pollInterval) {
+          clearInterval(pollInterval);
+          pollInterval = null;
+        }
+        if (timeoutHandle) {
+          clearTimeout(timeoutHandle);
+          timeoutHandle = null;
+        }
+      };
+
+      const evaluate = () => {
+        if (settled) return;
+        const found = checkMatch();
+        if (found?.invalidSelector) {
+          settled = true;
+          cleanup();
+          resolve({ ok: false, error: found.invalidSelector });
+          return;
+        }
+        if (found?.matched) {
+          settled = true;
+          cleanup();
+          if (found.element) flashAmberTargetRing(found.element);
+          const elapsedMs = Date.now() - startedAt;
+          resolve({
+            ok: true,
+            data: {
+              matched: true,
+              selector: selector || null,
+              text: text || null,
+              elapsedMs,
+              matchedTag: found.element?.tagName?.toLowerCase() || null,
+              matchedText: sanitizeText(found.element?.innerText || found.element?.textContent || "", 120),
+              summary: `Matched ${selector || `"${text}"`} after ${elapsedMs}ms`,
+            },
+          });
+        }
+      };
+
+      try {
+        observer = new MutationObserver(() => evaluate());
+        observer.observe(document.documentElement || document.body, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          characterData: true,
+        });
+      } catch {
+        // Fallback to polling interval if observer fails
+      }
+
+      pollInterval = setInterval(evaluate, 200);
+
+      timeoutHandle = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve({
+          ok: false,
+          code: -32006,
+          error: `WAIT_TIMEOUT: Timed out after ${timeoutMs}ms waiting for ${selector ? `selector '${selector}'` : ""}${selector && text ? " with " : ""}${text ? `text "${text}"` : ""}.`,
+        });
+      }, timeoutMs);
+    });
   }
 
   function performScroll(params = {}) {
@@ -873,6 +1594,200 @@
     };
   }
 
+  function extractSingleTable(tableEl, maxRows, stats) {
+    const isNativeTable = tableEl.tagName === "TABLE";
+    let caption = "";
+    let headers = [];
+    const rows = [];
+
+    if (isNativeTable) {
+      const capEl = tableEl.querySelector("caption");
+      if (capEl && !isElementVisiblyHidden(capEl)) {
+        caption = sanitizeText(capEl.innerText || capEl.textContent || "", 140, stats);
+      }
+
+      const theadRows = Array.from(tableEl.querySelectorAll("thead tr")).filter(
+        (tr) => !isElementVisiblyHidden(tr)
+      );
+      let allRows = Array.from(tableEl.querySelectorAll("tr")).filter(
+        (tr) => !isElementVisiblyHidden(tr) && tr.closest("table") === tableEl
+      );
+
+      let headerRow = null;
+      if (theadRows.length > 0) {
+        headerRow = theadRows[theadRows.length - 1];
+      } else if (allRows.length > 0 && allRows[0].querySelector("th")) {
+        headerRow = allRows[0];
+      }
+
+      if (headerRow) {
+        const headerCells = Array.from(headerRow.querySelectorAll("th, td"));
+        headers = headerCells.map((cell, idx) => {
+          const text = sanitizeText(cell.innerText || cell.textContent || "", 120, stats);
+          return text || `Column ${idx + 1}`;
+        });
+      }
+
+      const bodyRows = tableEl.tBodies && tableEl.tBodies.length > 0
+        ? Array.from(tableEl.tBodies).flatMap((tb) =>
+            Array.from(tb.rows).filter((tr) => !isElementVisiblyHidden(tr))
+          )
+        : allRows;
+
+      for (const tr of bodyRows) {
+        if (tr === headerRow) continue;
+        if (rows.length >= maxRows) break;
+        const cells = Array.from(tr.children).filter(
+          (c) => (c.tagName === "TD" || c.tagName === "TH") && !isElementVisiblyHidden(c)
+        );
+        if (cells.length === 0) continue;
+        const rowValues = cells.map((c) =>
+          sanitizeText(c.innerText || c.textContent || "", 240, stats)
+        );
+        if (rowValues.some(Boolean)) {
+          rows.push(rowValues);
+        }
+      }
+    } else {
+      // ARIA [role="table"] or [role="grid"]
+      caption = sanitizeText(tableEl.getAttribute("aria-label") || "", 140, stats);
+      const roleRows = Array.from(tableEl.querySelectorAll('[role="row"]')).filter(
+        (r) => !isElementVisiblyHidden(r) && r.closest('[role="table"], [role="grid"]') === tableEl
+      );
+
+      const headerEls = Array.from(tableEl.querySelectorAll('[role="columnheader"]')).filter(
+        (h) => !isElementVisiblyHidden(h) && h.closest('[role="table"], [role="grid"]') === tableEl
+      );
+      if (headerEls.length > 0) {
+        headers = headerEls.map((h, idx) => {
+          const text = sanitizeText(h.innerText || h.textContent || "", 120, stats);
+          return text || `Column ${idx + 1}`;
+        });
+      }
+
+      for (const r of roleRows) {
+        if (rows.length >= maxRows) break;
+        const cells = Array.from(
+          r.querySelectorAll('[role="cell"], [role="gridcell"], [role="rowheader"]')
+        ).filter((c) => !isElementVisiblyHidden(c) && c.closest('[role="row"]') === r);
+        if (cells.length === 0) continue;
+        const rowValues = cells.map((c) =>
+          sanitizeText(c.innerText || c.textContent || "", 240, stats)
+        );
+        if (rowValues.some(Boolean)) {
+          rows.push(rowValues);
+        }
+      }
+    }
+
+    // If no explicit headers were detected, synthesize column names from first row width
+    if (headers.length === 0 && rows.length > 0) {
+      headers = rows[0].map((_, idx) => `Column ${idx + 1}`);
+    }
+
+    const records = rows.map((row) => {
+      const rec = {};
+      const colCount = Math.max(headers.length, row.length);
+      for (let i = 0; i < colCount; i += 1) {
+        const key = headers[i] || `Column ${i + 1}`;
+        rec[key] = row[i] ?? "";
+      }
+      return rec;
+    });
+
+    return {
+      caption,
+      headers,
+      rows,
+      records,
+      rowCount: rows.length,
+      columnCount: headers.length,
+    };
+  }
+
+  function performExtractTable(params = {}) {
+    const maxRows = Math.min(500, Math.max(1, Number(params.maxRows) || 100));
+    const stats = { strippedZeroWidthCount: 0 };
+    const tableEls = [];
+
+    if (params.ref || params.selector) {
+      const resolved = resolveElement(params);
+      if (!resolved.ok) return { ok: false, error: resolved.error };
+      const el = resolved.element;
+      const role = (el.getAttribute("role") || "").toLowerCase();
+      if (el.tagName === "TABLE" || role === "table" || role === "grid") {
+        tableEls.push(el);
+      } else {
+        el.querySelectorAll('table, [role="table"], [role="grid"]').forEach((t) => {
+          if (!isElementVisiblyHidden(t) && !t.closest(`#${PILL_HOST_ID}`)) {
+            tableEls.push(t);
+          }
+        });
+      }
+    } else {
+      document.querySelectorAll('table, [role="table"], [role="grid"]').forEach((t) => {
+        if (!isElementVisiblyHidden(t) && !t.closest(`#${PILL_HOST_ID}`)) {
+          tableEls.push(t);
+        }
+      });
+    }
+
+    if (tableEls.length === 0) {
+      return {
+        ok: true,
+        data: {
+          url: window.location.href,
+          title: sanitizeText(document.title || "", 160, stats),
+          tableCount: 0,
+          headers: [],
+          rows: [],
+          records: [],
+          tables: [],
+          rowCount: 0,
+          sanitizationStats: stats,
+          summary: "No visible tables found on page",
+        },
+      };
+    }
+
+    const extracted = tableEls
+      .slice(0, 10)
+      .map((t, index) => ({
+        index,
+        ...extractSingleTable(t, maxRows, stats),
+      }))
+      .filter((t) => t.headers.length > 0 || t.rows.length > 0);
+
+    // Pick primary table (largest non-empty table, or first when targeted explicitly)
+    const primary =
+      params.ref || params.selector
+        ? extracted[0]
+        : extracted.reduce(
+            (best, cur) => (!best || cur.rowCount > best.rowCount ? cur : best),
+            null
+          );
+
+    const headers = primary?.headers || [];
+    const rows = primary?.rows || [];
+    const records = primary?.records || [];
+
+    return {
+      ok: true,
+      data: {
+        url: window.location.href,
+        title: sanitizeText(document.title || "", 160, stats),
+        tableCount: extracted.length,
+        headers,
+        rows,
+        records,
+        rowCount: rows.length,
+        tables: extracted,
+        sanitizationStats: stats,
+        summary: `Extracted ${extracted.length} table(s) (${rows.length} rows, ${headers.length} cols)`,
+      },
+    };
+  }
+
   // -------------------------------------------------------------------------
   // Charcoal & Molten Amber Floating Activity Indicator Pill (Shadow DOM)
   // -------------------------------------------------------------------------
@@ -999,7 +1914,7 @@
           <polygon points="12,12.5 15,15.8 12,19 9,15.8" fill="#F59E0B"/>
         </svg>
         <span class="label-wrap">
-          <span class="brand">HARLEY ACTIVE</span>
+          <span class="brand">HARLEY v2</span>
           <span class="sep">&middot;</span>
           <span class="action" id="actionText">Working</span>
         </span>
@@ -1055,11 +1970,40 @@
   // Runtime Message Listener from Background Service Worker
   // -------------------------------------------------------------------------
 
+  async function runContentToolAction(action, params) {
+    switch (action) {
+      case "a11y_snapshot":
+        return { ok: true, data: buildA11ySnapshot(params) };
+      case "click":
+        return performClick(params);
+      case "type":
+        return performType(params);
+      case "select_option":
+        return await performSelectOption(params);
+      case "press_key":
+        return performPressKey(params);
+      case "wait_for":
+        return await performWaitFor(params);
+      case "scroll":
+        return performScroll(params);
+      case "extract_text":
+        return performExtractText(params);
+      case "extract_links":
+        return performExtractLinks(params);
+      case "extract_table":
+        return performExtractTable(params);
+      case "page_metadata":
+        return performPageMetadata();
+      default:
+        return { ok: false, error: `Unknown content tool action: ${String(action)}` };
+    }
+  }
+
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (!message || typeof message !== "object") return;
 
     if (message.type === "HARLEY_PING") {
-      sendResponse({ ok: true, version: "1.0.0" });
+      sendResponse({ ok: true, version: CONTENT_BRIDGE_VERSION });
       return;
     }
 
@@ -1082,38 +2026,10 @@
     }
 
     if (message.type === "HARLEY_TOOL_ACTION") {
-      try {
-        const { action, params } = message;
-        let result;
-        switch (action) {
-          case "a11y_snapshot":
-            result = { ok: true, data: buildA11ySnapshot(params) };
-            break;
-          case "click":
-            result = performClick(params);
-            break;
-          case "type":
-            result = performType(params);
-            break;
-          case "scroll":
-            result = performScroll(params);
-            break;
-          case "extract_text":
-            result = performExtractText(params);
-            break;
-          case "extract_links":
-            result = performExtractLinks(params);
-            break;
-          case "page_metadata":
-            result = performPageMetadata();
-            break;
-          default:
-            result = { ok: false, error: `Unknown content tool action: ${String(action)}` };
-        }
-        sendResponse(result);
-      } catch (err) {
-        sendResponse({ ok: false, error: err?.message || String(err) });
-      }
+      runContentToolAction(message.action, message.params)
+        .then((result) => sendResponse(result))
+        .catch((err) => sendResponse({ ok: false, error: err?.message || String(err) }));
+      return true; // Keep async response channel open for wait_for & select_option
     }
   });
 })();

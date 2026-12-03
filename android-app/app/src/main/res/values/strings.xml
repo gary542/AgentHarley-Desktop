@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Harley Companion</string>
+    <string name="app_tagline">AgentHarley v2.0 · Autonomous Web, Smart HITL &amp; Playbooks</string>
     <string name="channel_service_name">Harley Gateway Link</string>
-    <string name="channel_service_desc">Persistent LAN/Tailscale WebSocket connection to Harley Desktop Gateway</string>
+    <string name="channel_service_desc">Persistent LAN/Tailscale WebSocket connection to AgentHarley v2.0 Desktop Gateway</string>
     <string name="channel_tasks_name">Harley Task Updates</string>
-    <string name="channel_tasks_desc">Real-time status updates and completed answers from Harley</string>
+    <string name="channel_tasks_desc">Real-time multi-step status updates, Playbook runs, and completed answers from AgentHarley v2.0</string>
     <string name="channel_firewall_name">Harley Firewall Alerts</string>
-    <string name="channel_firewall_desc">High-priority security approval prompts with inline Approve and Deny actions</string>
+    <string name="channel_firewall_desc">High-priority Smart Two-Tier HITL &amp; Scheduled Run Fail-Safe approval prompts with inline Approve and Deny actions</string>
     <string name="action_approve">Approve</string>
     <string name="action_deny">Deny</string>
 </resources>

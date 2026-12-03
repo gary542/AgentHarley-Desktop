@@ -1,9 +1,10 @@
-/* Harley Mobile Companion PWA Client
+/* Harley v2.0 Mobile Companion PWA Client
  * - Browser MediaRecorder + live canvas amber waveform visualizer
+ * - 1-tap Quick Playbooks strip (GET /api/playbooks & POST /api/playbooks/:id/run)
  * - Demo voice note fallback for browsers without mic permission or automated tests
  * - Live WebSocket (/ws/mobile) + automatic SSE (/api/mobile/events) fallback
  * - Native Notification API alerts + floating molten-amber toast cards
- * - Firewall HITL Approve/Deny cards & 6-digit Desktop Pairing
+ * - Smart Two-Tier HITL Mutation Preview & Scheduled Run Fail-Safe Approve/Deny cards
  */
 
 (() => {
@@ -15,6 +16,8 @@
     config: loadConfig(),
     messages: [],
     approvals: [],
+    playbooks: [],
+    runningPlaybookId: null,
     activeTab: 'voice',
     transport: 'NONE',
     ws: null,
@@ -52,6 +55,8 @@
     voiceHint: document.getElementById('voiceHint'),
     cancelRecordBtn: document.getElementById('cancelRecordBtn'),
     demoVoiceBtn: document.getElementById('demoVoiceBtn'),
+    quickPlaybooksStrip: document.getElementById('quickPlaybooksStrip'),
+    refreshPlaybooksBtn: document.getElementById('refreshPlaybooksBtn'),
     streamCount: document.getElementById('streamCount'),
     timelineList: document.getElementById('timelineList'),
     quickCommandForm: document.getElementById('quickCommandForm'),
@@ -134,7 +139,7 @@
       'Content-Type': 'application/json',
       'X-Harley-Timestamp': ts,
       'X-Harley-Device-Id': state.config.deviceId,
-      'X-Harley-Client': 'harley-mobile-pwa/1.0.0'
+      'X-Harley-Client': 'harley-mobile-pwa/2.0.0'
     };
     if (state.config.token) {
       headers.Authorization = `Bearer ${state.config.token}`;
@@ -229,7 +234,9 @@
     dom.pairStateBadge.textContent = paired ? 'PAIRED' : 'UNPAIRED';
     dom.pairStateBadge.classList.toggle('paired', paired);
     dom.diagFingerprint.textContent = state.config.fingerprint || (paired ? 'ACTIVE TOKEN' : 'UNPAIRED');
-    dom.headerSubtitle.textContent = paired ? cleanOrigin(state.config.origin).replace(/^https?:\/\//, '') : 'Mobile Companion PWA';
+    dom.headerSubtitle.textContent = paired
+      ? `v2.0 · ${cleanOrigin(state.config.origin).replace(/^https?:\/\//, '')} · Smart HITL`
+      : 'Upgraded from v1.0 · Smart HITL & Playbooks';
   }
 
   // Notifications Permission & Display
@@ -318,6 +325,112 @@
     return Date.now();
   }
 
+  function extractDomainSafe(url) {
+    if (!url || typeof url !== 'string') return '';
+    try {
+      return new URL(url).hostname || '';
+    } catch {
+      return '';
+    }
+  }
+
+  function normalizeFilledFields(rawFields) {
+    if (!rawFields) return [];
+    if (Array.isArray(rawFields)) {
+      return rawFields
+        .map((entry, idx) => {
+          if (Array.isArray(entry) && entry.length >= 2) {
+            return { key: String(entry[0] || `Field ${idx + 1}`), value: String(entry[1] ?? '') };
+          }
+          if (entry && typeof entry === 'object') {
+            const key = entry.label || entry.name || entry.field || entry.key || entry.selector || `Field ${idx + 1}`;
+            const val = entry.value ?? entry.text ?? entry.selected ?? '';
+            return { key: String(key), value: String(val) };
+          }
+          return { key: `Field ${idx + 1}`, value: String(entry ?? '') };
+        })
+        .filter((f) => f.key || f.value);
+    }
+    if (typeof rawFields === 'object') {
+      return Object.entries(rawFields).map(([k, v]) => ({
+        key: String(k),
+        value: typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v ?? '')
+      }));
+    }
+    return [];
+  }
+
+  function extractMutationPreview(raw, fallbackTarget = '') {
+    if (!raw || typeof raw !== 'object') return null;
+    const candidate = raw.mutationPreview
+      || raw.payload?.mutationPreview
+      || raw.data?.mutationPreview
+      || raw.metadata?.mutationPreview
+      || (raw.action && typeof raw.action === 'object' ? raw.action.mutationPreview : null)
+      || null;
+    const isScheduled = Boolean(
+      candidate?.isScheduled
+      || raw.isScheduled
+      || raw.metadata?.isScheduled
+      || raw.payload?.isScheduled
+      || raw.data?.isScheduled
+    );
+    if (!candidate && !isScheduled) return null;
+
+    const targetUrl = candidate?.targetUrl || candidate?.url || fallbackTarget || '';
+    const domain = candidate?.domain || extractDomainSafe(targetUrl);
+    const filledFields = normalizeFilledFields(candidate?.filledFields || candidate?.fields);
+    const buttonLabel = candidate?.buttonLabel || candidate?.label || candidate?.actionLabel || '';
+    const summary = candidate?.summary || '';
+
+    if (!buttonLabel && !domain && filledFields.length === 0 && !isScheduled && !summary) {
+      return null;
+    }
+
+    return {
+      buttonLabel,
+      targetUrl,
+      domain,
+      filledFields,
+      isScheduled,
+      summary
+    };
+  }
+
+  function renderMutationPreviewHtml(mp, fallbackTarget = '') {
+    if (!mp) return '';
+    const buttonLabel = mp.buttonLabel || 'State-Mutating Action';
+    const domain = mp.domain || extractDomainSafe(mp.targetUrl || fallbackTarget);
+    const fields = Array.isArray(mp.filledFields) ? mp.filledFields : [];
+
+    const fieldsHtml = fields.length > 0
+      ? `<table class="mutation-fields-table" aria-label="Filled form fields preview">
+           <thead>
+             <tr><th>Field</th><th>Value</th></tr>
+           </thead>
+           <tbody>
+             ${fields.map((f) => `
+               <tr class="mutation-field-row">
+                 <td class="mutation-field-key">${escapeHtml(f.key)}</td>
+                 <td class="mutation-field-val">${escapeHtml(f.value)}</td>
+               </tr>
+             `).join('')}
+           </tbody>
+         </table>`
+      : '';
+
+    return `
+      <div class="mutation-preview">
+        <div class="mutation-preview-head">
+          <span class="mutation-action-pill">TARGET: ${escapeHtml(buttonLabel)}</span>
+          ${mp.isScheduled ? '<span class="scheduled-badge">SCHEDULED RUN</span>' : ''}
+        </div>
+        ${domain ? `<div class="mutation-domain">Domain: <strong>${escapeHtml(domain)}</strong></div>` : ''}
+        ${fieldsHtml}
+      </div>
+    `;
+  }
+
   // Push Event Normalization & Rendering
   function normalizePushEvent(raw) {
     const nested = raw?.payload || raw?.data || {};
@@ -330,6 +443,8 @@
       task_progress: 'Task Progress',
       voice_received: 'Voice Note Received'
     }[type] || 'Harley Update');
+    const target = raw?.target || raw?.targetUrl || nested.target || nested.targetUrl || '';
+    const mutationPreview = extractMutationPreview(raw, target);
 
     return {
       id: raw?.id || nested.id || `evt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -340,6 +455,8 @@
       summary: raw?.summary || nested.summary || '',
       reason: raw?.reason || nested.reason || '',
       action: raw?.action || raw?.tool || nested.action || nested.tool || '',
+      target,
+      mutationPreview,
       approvalId: raw?.approvalId || nested.approvalId || (type === 'approval_required' ? (raw?.id || nested.id) : null),
       threatScore: raw?.threatScore ?? nested.threatScore ?? raw?.riskScore ?? nested.riskScore ?? null,
       timestamp: parseTimestampMs(raw?.timestamp ?? nested.timestamp),
@@ -366,9 +483,12 @@
       upsertApproval({
         id: approvalId,
         action: msg.action || msg.title,
+        target: msg.target,
         reason: getDisplayBody(msg),
-        threatScore: msg.threatScore ?? 75,
-        severity: (msg.threatScore ?? 75) >= 80 ? 'CRITICAL' : 'HIGH',
+        mutationPreview: msg.mutationPreview,
+        isScheduled: Boolean(msg.mutationPreview?.isScheduled),
+        threatScore: msg.threatScore ?? 65,
+        severity: (msg.threatScore ?? 65) >= 80 ? 'CRITICAL' : 'HIGH',
         status: 'pending',
         requestedAt: msg.timestamp
       });
@@ -391,7 +511,7 @@
       dom.timelineList.innerHTML = `
         <div class="empty-state">
           <div class="empty-title">Harley is standing by</div>
-          <div class="empty-sub">Record a voice note or type a command below.</div>
+          <div class="empty-sub">Record a voice note, run a Quick Playbook, or type a command below.</div>
         </div>
       `;
       return;
@@ -416,6 +536,9 @@
                   : 'HARLEY';
       const timeStr = new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       const body = getDisplayBody(msg);
+      const previewHtml = msg.type === 'approval_required' && msg.mutationPreview
+        ? renderMutationPreviewHtml(msg.mutationPreview, msg.target)
+        : '';
 
       const inlineBtns = msg.type === 'approval_required' && msg.approvalId
         ? `<div class="approval-actions">
@@ -432,6 +555,7 @@
           </div>
           <div class="event-title">${escapeHtml(msg.title)}</div>
           ${body ? `<div class="event-body">${escapeHtml(body)}</div>` : ''}
+          ${previewHtml}
           ${inlineBtns}
         </article>
       `;
@@ -447,19 +571,21 @@
     const actionTitle = (typeof item.action === 'string' && item.action.trim())
       ? item.action.trim()
       : (item.toolName || item.tool || actionObj?.toolName || actionObj?.type || 'Sensitive Agent Action');
-    const target = item.target || item.targetUrl || item.url || actionObj?.targetUrl || '';
+    const target = item.target || item.targetUrl || item.url || actionObj?.targetUrl || item.mutationPreview?.targetUrl || '';
     const reason = item.reason
       || (Array.isArray(item.reasons) ? item.reasons.filter(Boolean).join('; ') : '')
       || item.summary
       || '';
     const score = Number(item.threatScore ?? item.riskScore ?? 65);
     const severity = item.severity || (score >= 80 ? 'CRITICAL' : score >= 50 ? 'HIGH' : 'MEDIUM');
+    const mutationPreview = extractMutationPreview(item, target);
     return {
       ...item,
       id,
       actionTitle,
       target,
       reason,
+      mutationPreview,
       threatScore: Number.isFinite(score) ? score : 65,
       severity,
       status: item.status || 'pending',
@@ -485,7 +611,7 @@
       dom.approvalsList.innerHTML = `
         <div class="empty-state">
           <div class="empty-title">All Clear — Firewall Guard Active</div>
-          <div class="empty-sub">Sensitive agent actions requiring human approval will appear here and trigger a push alert.</div>
+          <div class="empty-sub">Sensitive actions, Two-Tier Form Submits, and Scheduled Playbook pauses will appear here.</div>
         </div>
       `;
       return;
@@ -506,6 +632,7 @@
         || item.summary
         || '';
       const riskClass = score >= 80 ? '' : 'medium';
+      const previewHtml = renderMutationPreviewHtml(item.mutationPreview, target);
 
       return `
         <article class="approval-card ${isPending ? '' : 'resolved'}">
@@ -516,6 +643,7 @@
           <div class="event-title">${escapeHtml(actionTitle)}</div>
           ${target ? `<div class="approval-target">${escapeHtml(target)}</div>` : ''}
           ${reason ? `<div class="event-body">${escapeHtml(reason)}</div>` : ''}
+          ${previewHtml}
           <div class="approval-actions">
             ${isPending ? `
               <button class="btn btn-allow" data-decide="approve" data-id="${escapeAttr(item.id)}">Approve</button>
@@ -676,7 +804,97 @@
     state.reconnectTimer = setTimeout(() => connectLiveChannel(), delayMs);
   }
 
+  // Quick Playbooks Strip (v2.0)
+  async function loadPlaybooks() {
+    if (!dom.quickPlaybooksStrip) return;
+    try {
+      const res = await apiFetch('/api/playbooks');
+      const list = Array.isArray(res) ? res : (res.playbooks || res.items || []);
+      state.playbooks = list.filter((p) => p && (p.id || p.playbookId));
+      renderPlaybooks();
+    } catch {
+      renderPlaybooks();
+    }
+  }
+
+  function renderPlaybooks() {
+    if (!dom.quickPlaybooksStrip) return;
+    if (!state.playbooks || state.playbooks.length === 0) {
+      dom.quickPlaybooksStrip.innerHTML = '<div class="playbook-empty">No saved playbooks yet — create one in Desktop Studio</div>';
+      return;
+    }
+
+    dom.quickPlaybooksStrip.innerHTML = state.playbooks.map((pb) => {
+      const id = String(pb.id || pb.playbookId);
+      const name = pb.name || pb.title || `Playbook ${id.slice(0, 6)}`;
+      const isRunning = state.runningPlaybookId === id;
+      const isScheduled = Boolean(
+        pb.scheduleEnabled
+        || (pb.enabled && (Number(pb.scheduleIntervalMs) > 0 || pb.scheduleCron || pb.nextRunAt))
+      );
+      return `
+        <button
+          type="button"
+          class="playbook-chip${isRunning ? ' running' : ''}"
+          data-run-playbook="${escapeAttr(id)}"
+          ${isRunning ? 'disabled' : ''}
+          title="${escapeAttr(pb.description || pb.prompt || name)}"
+        >
+          <span class="playbook-play-icon" aria-hidden="true">${isRunning ? '…' : '▶'}</span>
+          <span>${escapeHtml(isRunning ? `Running ${name}` : name)}</span>
+          ${isScheduled ? '<span class="playbook-sched-tag">AUTO</span>' : ''}
+        </button>
+      `;
+    }).join('');
+  }
+
+  async function triggerPlaybook(playbookId) {
+    const pb = state.playbooks.find((p) => String(p.id || p.playbookId) === String(playbookId));
+    const name = pb?.name || pb?.title || playbookId;
+    state.runningPlaybookId = String(playbookId);
+    renderPlaybooks();
+
+    ingestPushEvent({
+      type: 'info',
+      title: `Playbook Triggered: ${name}`,
+      body: pb?.description || pb?.prompt || 'Running saved workflow from Mobile Companion.',
+      fromUser: true,
+      timestamp: Date.now()
+    }, false);
+
+    try {
+      const res = await apiFetch(`/api/playbooks/${encodeURIComponent(playbookId)}/run`, {
+        method: 'POST',
+        body: { source: 'mobile-pwa', isScheduled: false }
+      });
+      const runStatus = res?.taskResult?.status || res?.run?.status || res?.status || '';
+      const isPaused = runStatus === 'pending_approval'
+        || runStatus === 'paused_for_approval'
+        || Boolean(res?.taskResult?.requiresApproval || res?.requiresApproval);
+      const statusText = isPaused
+        ? 'Paused for Firewall HITL approval — check Approvals tab.'
+        : (res?.taskResult?.reply || res?.run?.summary || res?.reply || res?.summary || res?.message || `Playbook "${name}" executed.`);
+      showToast(
+        `Playbook: ${name}`,
+        statusText,
+        isPaused ? 'danger' : 'amber',
+        isPaused ? () => switchTab('approvals') : null
+      );
+      dom.voiceHint.textContent = isPaused
+        ? `Playbook "${name}" paused for approval.`
+        : `Ran playbook: ${name}`;
+      await syncHistoryAndApprovals();
+    } catch (err) {
+      showToast('Playbook Failed', err.message, 'danger');
+      dom.voiceHint.textContent = `Playbook failed: ${err.message}`;
+    } finally {
+      state.runningPlaybookId = null;
+      renderPlaybooks();
+    }
+  }
+
   async function syncHistoryAndApprovals() {
+    loadPlaybooks();
     if (!isPaired()) return;
     try {
       const msgRes = await apiFetch('/api/mobile/messages');
@@ -995,7 +1213,7 @@
       const res = await apiFetch('/api/health', { origin });
       const ms = Math.round(performance.now() - started);
       dom.diagHealth.textContent = `ONLINE (${ms}ms)`;
-      dom.pairFeedback.textContent = `Gateway v${res.version || '1.0.0'} healthy (${ms}ms).`;
+      dom.pairFeedback.textContent = `Gateway v${res.version || '2.0.0'} healthy (${ms}ms).`;
     } catch (err) {
       dom.diagHealth.textContent = 'OFFLINE';
       dom.pairFeedback.textContent = `Health check failed: ${err.message}`;
@@ -1071,17 +1289,30 @@
       }, text);
     });
 
-    // Event delegation for inline & Approvals tab Approve/Deny buttons
+    // Event delegation for inline & Approvals tab Approve/Deny buttons + Quick Playbooks chips
     document.addEventListener('click', (ev) => {
-      const btn = ev.target.closest('button[data-decide]');
-      if (!btn) return;
-      const approvalId = btn.getAttribute('data-id');
-      const approved = btn.getAttribute('data-decide') === 'approve';
-      if (approvalId) {
-        submitDecision(approvalId, approved);
+      const decideBtn = ev.target.closest('button[data-decide]');
+      if (decideBtn) {
+        const approvalId = decideBtn.getAttribute('data-id');
+        const approved = decideBtn.getAttribute('data-decide') === 'approve';
+        if (approvalId) {
+          submitDecision(approvalId, approved);
+        }
+        return;
+      }
+
+      const playbookBtn = ev.target.closest('button[data-run-playbook]');
+      if (playbookBtn) {
+        const playbookId = playbookBtn.getAttribute('data-run-playbook');
+        if (playbookId) {
+          triggerPlaybook(playbookId);
+        }
       }
     });
 
+    if (dom.refreshPlaybooksBtn) {
+      dom.refreshPlaybooksBtn.addEventListener('click', loadPlaybooks);
+    }
     dom.refreshApprovalsBtn.addEventListener('click', syncHistoryAndApprovals);
     dom.pairForm.addEventListener('submit', handlePairSubmit);
     dom.autoFetchCodeBtn.addEventListener('click', fetchLocalPairingInfo);
@@ -1118,6 +1349,7 @@
     drawIdleWaveform();
     registerServiceWorker();
     pingGateway();
+    loadPlaybooks();
     if (isPaired()) {
       connectLiveChannel();
     } else {

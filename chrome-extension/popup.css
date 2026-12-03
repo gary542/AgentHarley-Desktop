@@ -24,11 +24,17 @@
   padding: 0;
 }
 
+html {
+  background: var(--bg-obsidian);
+  overflow-x: hidden;
+}
+
 body {
-  width: 386px;
+  width: 400px;
   min-height: 520px;
   max-height: 600px;
   overflow-y: auto;
+  overflow-x: hidden;
   background: var(--bg-obsidian);
   color: var(--text-primary);
   font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
@@ -64,10 +70,11 @@ body::-webkit-scrollbar-thumb {
 .shell {
   position: relative;
   z-index: 1;
-  padding: 14px;
+  width: 100%;
+  padding: 14px 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 10px;
 }
 
 /* Dynamic Fade Entrance Animations */
@@ -122,6 +129,19 @@ body::-webkit-scrollbar-thumb {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.brand-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.brand-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .logo-ring {
@@ -148,10 +168,29 @@ body::-webkit-scrollbar-thumb {
   color: transparent;
 }
 
+.version-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #0C0D10;
+  background: linear-gradient(135deg, #FDE68A 0%, #F59E0B 60%, #D97706 100%);
+  border: 1px solid rgba(254, 243, 199, 0.6);
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.35);
+  line-height: 1.35;
+  flex-shrink: 0;
+}
+
 .brand-sub {
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--text-secondary);
-  margin-top: -1px;
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Status Pill */
@@ -167,6 +206,8 @@ body::-webkit-scrollbar-thumb {
   color: var(--text-primary);
   font-size: 11.5px;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: all 220ms ease;
 }
@@ -278,13 +319,21 @@ body::-webkit-scrollbar-thumb {
 
 /* Glassmorphic Cards */
 .card {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   background: linear-gradient(180deg, rgba(26, 29, 36, 0.78), rgba(18, 20, 25, 0.92));
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: 12px;
+  padding: 11px 12px;
   backdrop-filter: blur(10px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.32);
   transition: border-color 220ms ease;
+}
+
+.card:last-child {
+  margin-bottom: 2px;
 }
 
 .card:hover {
@@ -562,11 +611,12 @@ body::-webkit-scrollbar-thumb {
 /* Modular Tool Packs Grid */
 .packs-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
 .pack-tile {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -717,8 +767,10 @@ body::-webkit-scrollbar-thumb {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 155px;
+  max-height: 140px;
   overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 2px;
 }
 
 .feed-list::-webkit-scrollbar {
@@ -733,10 +785,11 @@ body::-webkit-scrollbar-thumb {
   font-size: 11.5px;
   color: var(--text-muted);
   text-align: center;
-  padding: 14px 8px;
+  padding: 12px 8px;
 }
 
 .feed-item {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;

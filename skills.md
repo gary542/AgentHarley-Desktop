@@ -1,8 +1,8 @@
-# Harley Skills Specification & Built-In Registry Guide
+# Harley v2.0 Skills Specification & Built-In Registry Guide
 
 > **Format Standard:** OpenClaw-Compatible Markdown + YAML Frontmatter (`SKILL.md`)  
 > **Parser & Validator:** `packages/shared/src/skills-parser.mjs`  
-> **Supply-Chain Baseline:** `skills/hashes.json`
+> **Supply-Chain Baseline:** `skills/hashes.json` (6/6 SHA-256 Verified Built-In Skills)
 
 Harley uses modular, human-readable **Skills** to define what tools the agent may invoke, under which capability scopes, and according to what operational instructions. Every skill is a self-contained `SKILL.md` file validated for schema conformance, least-privilege scopes, and SHA-256 integrity before registration in `packages/gateway/src/skill-registry.mjs`.
 
@@ -61,11 +61,11 @@ Wildcard scopes (`*`, `browser:*`, `shell:*`) are **forbidden** and rejected by 
 | :--- | :--- |
 | `browser:read` | Read a11y snapshots, visible text, links, and page metadata from authorized tabs. |
 | `browser:navigate` | Navigate an authorized tab to validated `http://` or `https://` URLs. |
-| `browser:interact` | Execute `browser_click`, `browser_type`, and `browser_scroll` on authorized tabs. |
+| `browser:interact` | Execute React/SPA-safe DOM interactions (`browser_click`, `browser_type`, `browser_scroll`, `browser_select_option`, `browser_press_key`, `browser_wait_for`) on authorized tabs. |
 | `browser:screenshot` | Capture viewport screenshots (`browser_screenshot`) of authorized tabs. |
-| `browser:tabs` | List open tabs and switch active tab among user-authorized tabs. |
+| `browser:tabs` | List, switch, open, and close user-authorized tabs (`browser_list_tabs`, `browser_switch_tab`, `browser_open_tab`, `browser_close_tab`). |
 | `builtin-browser:control` | Control Harley's sandboxed built-in desktop browser tabs (`persist:harley-browser`). |
-| `research:extract` | Run structured content extraction, summarization, and citation collation. |
+| `research:extract` | Run structured content/table extraction (`browser_extract_text`, `browser_extract_links`, `browser_extract_table`, `browser_page_metadata`) and export Markdown/CSV/JSON artifacts (`research_export`). |
 | `mobile:notify` | Dispatch real-time push notifications and HITL approval prompts to paired Android/PWA devices. |
 | `mobile:voice:read` | Ingest and transcribe voice notes submitted from the paired Mobile Companion. |
 | `firewall:inspect` | Query Firewall status, risk assessments, and audit summaries. |
@@ -117,6 +117,11 @@ To prevent silent skill tampering or prompt-injection backdoors in skill files, 
       "path": "skills/firewall-guardian/SKILL.md",
       "sha256": "<64-char-lowercase-sha256-hex>",
       "bytes": 2036
+    },
+    "playbook-automator": {
+      "path": "skills/playbook-automator/SKILL.md",
+      "sha256": "<64-char-lowercase-sha256-hex>",
+      "bytes": 3488
     }
   }
 }
@@ -163,12 +168,35 @@ Verification runs automatically:
 - **Path:** `skills/firewall-guardian/SKILL.md`
 - **Trust Level:** `builtin`
 - **Scopes:** `firewall:inspect`, `firewall:approval:request`, `mobile:notify`
-- **Tools:** `firewall_scan`, `firewall_request_approval`
-- **Purpose:** Enforces `security.md` red lines, surfaces risk scores and findings cleanly to the user, coordinates Human-in-the-Loop approvals across Desktop and Android, and maintains hash-chained audit accountability.
+- **Tools:** `firewall_scan_input`, `firewall_verify_skills`, `firewall_request_approval`
+- **Purpose:** Enforces `security.md` red lines, Smart Two-Tier Autonomy submit gates, Memory DLP protection, surfaces risk scores and findings cleanly to the user, coordinates Human-in-the-Loop approvals across Desktop and Android, and maintains hash-chained audit accountability.
+
+### F. Playbook Automator & Research Exporter — `playbook-automator` *(New in v2.0)*
+- **Path:** `skills/playbook-automator/SKILL.md`
+- **Trust Level:** `builtin`
+- **Scopes:** `browser:read`, `browser:navigate`, `browser:interact`, `browser:tabs`, `research:extract`, `firewall:approval:request`, `mobile:notify`, `model:infer`
+- **Tools:** `browser_select_option`, `browser_press_key`, `browser_wait_for`, `browser_open_tab`, `browser_close_tab`, `browser_extract_table`, `research_export`
+- **Purpose:** Powers AgentHarley v2.0 multi-step autonomous browser workflows (up to 18 steps), reusable 1-click Playbooks, Fail-Safe Pause + Mobile Push enforcement on scheduled runs, and structured Markdown/CSV/JSON research exports persisted under `.harley-data/exports/`.
 
 ---
 
-## 5. Authoring & Validating Custom Skills
+## 5. AgentHarley v2.0 Browser & Research Tools Reference
+
+In addition to the 11 v1.0 browser tools (`browser_navigate`, `browser_a11y_snapshot`, `browser_click`, `browser_type`, `browser_scroll`, `browser_extract_text`, `browser_extract_links`, `browser_page_metadata`, `browser_list_tabs`, `browser_switch_tab`, `browser_screenshot`), **AgentHarley v2.0** introduces 6 React/SPA-safe & multi-tab browser tools (17 browser tools total) plus 1 structured research exporter tool:
+
+| Tool | Required Scope | Description |
+| :--- | :--- | :--- |
+| `browser_select_option` | `browser:interact` | Select an option in a native `<select>` dropdown by `value` or visible `label`, dispatching React/SPA-safe `input` & `change` events. |
+| `browser_press_key` | `browser:interact` | Dispatch keyboard events (`Enter`, `Tab`, `Escape`, `ArrowDown`, etc.) on a target element or active focus; gated by Smart Two-Tier HITL when submitting filled forms. |
+| `browser_wait_for` | `browser:interact` | Wait cleanly for a CSS selector, text snippet, or dynamic SPA state change up to `timeoutMs` before continuing the multi-step loop. |
+| `browser_open_tab` | `browser:tabs` | Open a new validated `http(s)` tab in Chrome Bridge or Built-In Desktop Browser for parallel multi-tab research. |
+| `browser_close_tab` | `browser:tabs` | Close an agent-opened or user-authorized tab cleanly once extraction completes. |
+| `browser_extract_table` | `research:extract` | Extract structured `<table>` headers and rows from the active page with automatic Layer 1 indirect prompt-injection sanitization. |
+| `research_export` | `research:extract` | Save structured research findings and tables as `.md`, `.csv`, or `.json` artifacts in `.harley-data/exports/` with a downloadable `/api/exports/:id/download` URL. |
+
+---
+
+## 6. Authoring & Validating Custom Skills
 
 1. Create `skills/<your-skill-slug>/SKILL.md` using the canonical YAML frontmatter format above.
 2. Declare only the minimal capability scopes from `CAPABILITY_SCOPES` (never wildcards).

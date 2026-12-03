@@ -1,0 +1,16 @@
+{
+  "name": "@harley/storage",
+  "version": "2.0.0",
+  "description": "Zero-dependency hybrid SQLite WAL / atomic JSONL persistence engine and DLP-protected memory.md manager for AgentHarley v2.0.",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./sqlite-store": "./src/sqlite-store.mjs",
+    "./memory-store": "./src/memory-store.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {}
+}

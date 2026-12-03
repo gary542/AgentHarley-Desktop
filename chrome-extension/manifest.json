@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Harley Extension Bridge",
+  "name": "AgentHarley v2.0 Extension Bridge",
   "short_name": "Harley Bridge",
-  "version": "1.0.0",
-  "description": "Authenticated OpenClaw-style Chrome Extension Bridge for Harley Desktop AI Agent with per-tab security scoping, compact a11y vision, and emergency pause.",
+  "version": "2.0.0",
+  "description": "AgentHarley v2.0 Chrome Extension Bridge — Scoped multi-step browser automation, React-safe forms, compact A11y snapshots & 5-layer Firewall protection",
   "minimum_chrome_version": "116",
   "icons": {
     "16": "icons/icon16.png",

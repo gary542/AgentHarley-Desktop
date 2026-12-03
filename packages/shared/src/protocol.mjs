@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 
-export const HARLEY_VERSION = '1.0.0';
+export const HARLEY_VERSION = '2.0.0';
 export const DEFAULT_HOST = '127.0.0.1';
 export const DEFAULT_PORT = 4789;
 export const JSONRPC_VERSION = '2.0';
@@ -43,6 +43,13 @@ export const BRIDGE_METHODS = Object.freeze({
   BROWSER_LIST_TABS: 'browser_list_tabs',
   BROWSER_SWITCH_TAB: 'browser_switch_tab',
   BROWSER_EVAL_SAFE: 'browser_eval_safe',
+  BROWSER_SELECT_OPTION: 'browser_select_option',
+  BROWSER_PRESS_KEY: 'browser_press_key',
+  BROWSER_WAIT_FOR: 'browser_wait_for',
+  BROWSER_OPEN_TAB: 'browser_open_tab',
+  BROWSER_CLOSE_TAB: 'browser_close_tab',
+  BROWSER_EXTRACT_TABLE: 'browser_extract_table',
+  RESEARCH_EXPORT: 'research_export',
 });
 
 export const BROWSER_TOOL_NAMES = Object.freeze([
@@ -58,6 +65,13 @@ export const BROWSER_TOOL_NAMES = Object.freeze([
   BRIDGE_METHODS.BROWSER_LIST_TABS,
   BRIDGE_METHODS.BROWSER_SWITCH_TAB,
   BRIDGE_METHODS.BROWSER_EVAL_SAFE,
+  BRIDGE_METHODS.BROWSER_SELECT_OPTION,
+  BRIDGE_METHODS.BROWSER_PRESS_KEY,
+  BRIDGE_METHODS.BROWSER_WAIT_FOR,
+  BRIDGE_METHODS.BROWSER_OPEN_TAB,
+  BRIDGE_METHODS.BROWSER_CLOSE_TAB,
+  BRIDGE_METHODS.BROWSER_EXTRACT_TABLE,
+  BRIDGE_METHODS.RESEARCH_EXPORT,
 ]);
 
 export const BROWSER_TOOL_SCHEMAS = Object.freeze({
@@ -164,11 +178,95 @@ export const BROWSER_TOOL_SCHEMAS = Object.freeze({
       tabId: { type: 'number', description: 'Optional target tab ID.' },
     },
   },
+  [BRIDGE_METHODS.BROWSER_SELECT_OPTION]: {
+    description: 'Select an option from a native <select> or ARIA combobox/listbox by value or visible label.',
+    required: [],
+    properties: {
+      tabId: { type: 'number', description: 'Optional target tab ID.' },
+      ref: { type: 'string', description: 'Accessibility ref handle from browser_a11y_snapshot.' },
+      selector: { type: 'string', description: 'Fallback CSS selector.' },
+      value: { type: 'string', description: 'Option value attribute to select.' },
+      label: { type: 'string', description: 'Visible option label text to match.' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_PRESS_KEY]: {
+    description: 'Dispatch realistic keyboard events (keydown/keypress/keyup) on a focused or targeted element.',
+    required: ['key'],
+    properties: {
+      tabId: { type: 'number', description: 'Optional target tab ID.' },
+      key: { type: 'string', description: 'Key name (e.g. Enter, Tab, Escape, ArrowDown).' },
+      ref: { type: 'string', description: 'Optional accessibility ref handle to focus first.' },
+      selector: { type: 'string', description: 'Optional CSS selector to focus first.' },
+      modifiers: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Optional modifier keys (Control, Shift, Alt, Meta).',
+      },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_WAIT_FOR]: {
+    description: 'Wait until a CSS selector or visible text appears in the active tab (SPA-safe MutationObserver).',
+    required: [],
+    properties: {
+      tabId: { type: 'number', description: 'Optional target tab ID.' },
+      selector: { type: 'string', description: 'CSS selector to wait for.' },
+      text: { type: 'string', description: 'Visible text substring to wait for.' },
+      timeoutMs: { type: 'number', description: 'Maximum wait time in ms (default 8000, max 15000).' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_OPEN_TAB]: {
+    description: 'Open a new authorized browser tab at a safe http(s) URL.',
+    required: ['url'],
+    properties: {
+      url: { type: 'string', description: 'Destination http(s) URL to open.' },
+      active: { type: 'boolean', description: 'Whether to focus the new tab immediately (default true).' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_CLOSE_TAB]: {
+    description: 'Close a Harley-authorized browser tab by tabId.',
+    required: ['tabId'],
+    properties: {
+      tabId: { type: 'number', description: 'Target authorized tab ID to close.' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_EXTRACT_TABLE]: {
+    description: 'Extract structured table headers and rows from <table> or ARIA grid/table elements.',
+    required: [],
+    properties: {
+      tabId: { type: 'number', description: 'Optional target tab ID.' },
+      selector: { type: 'string', description: 'Optional CSS selector targeting a specific table.' },
+      maxRows: { type: 'number', description: 'Maximum rows to extract (default 100).' },
+    },
+  },
+  [BRIDGE_METHODS.RESEARCH_EXPORT]: {
+    description: 'Export structured research findings or tables to Markdown, CSV, or JSON in .harley-data/exports/.',
+    required: ['title', 'format'],
+    properties: {
+      title: { type: 'string', description: 'Human-readable title for the research export.' },
+      format: {
+        type: 'string',
+        enum: ['markdown', 'csv', 'json'],
+        description: 'Output format: markdown | csv | json.',
+      },
+      rows: {
+        type: 'array',
+        items: { type: 'object' },
+        description: 'Optional structured rows (array of objects or arrays) for table export.',
+      },
+      content: { type: 'string', description: 'Optional Markdown or raw text body content.' },
+      sources: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Optional list of source URLs or citations.',
+      },
+    },
+  },
 });
 
 export const DESKTOP_EVENTS = Object.freeze({
   CONNECTED: 'desktop.connected',
   AGENT_STEP: 'agent.step',
+  AGENT_STEP_PROGRESS: 'agent.step_progress',
   AGENT_MESSAGE: 'agent.message',
   AGENT_COMPLETE: 'agent.complete',
   AGENT_ERROR: 'agent.error',
@@ -182,7 +280,32 @@ export const DESKTOP_EVENTS = Object.freeze({
   MOBILE_PUSH_SENT: 'mobile.push_sent',
   MODEL_STATUS: 'models.status',
   SKILL_UPDATED: 'skills.updated',
+  PLAYBOOK_SAVED: 'playbook.saved',
+  PLAYBOOK_RUN_STARTED: 'playbook.run_started',
+  PLAYBOOK_RUN_COMPLETED: 'playbook.run_completed',
+  MEMORY_UPDATED: 'memory.updated',
+  EXPORT_CREATED: 'export.created',
 });
+
+export const MUTATION_INTENT_KEYWORDS = Object.freeze([
+  'submit',
+  'send',
+  'post',
+  'publish',
+  'confirm',
+  'pay',
+  'purchase',
+  'checkout',
+  'delete',
+  'remove',
+  'transfer',
+  'authorize',
+  'approve',
+  'place order',
+  'wire',
+]);
+
+export const RESEARCH_EXPORT_FORMATS = Object.freeze(['markdown', 'csv', 'json']);
 
 export const MOBILE_PUSH_TYPES = Object.freeze({
   TASK_STARTED: 'task_started',
@@ -410,4 +533,130 @@ export function validateVoiceNotePayload(payload) {
     return { valid: false, error: 'Audio payload exceeds 16 MiB limit' };
   }
   return { valid: true };
+}
+
+export const PLAYBOOK_TARGETS = Object.freeze(['auto', 'chrome', 'desktop']);
+
+/**
+ * Build and normalize a standardized v2.0 Playbook record.
+ */
+export function createPlaybookSchema(input = {}) {
+  const now = new Date().toISOString();
+  const raw = input && typeof input === 'object' ? input : {};
+
+  let scheduleIntervalMs = null;
+  if (raw.scheduleIntervalMs !== undefined && raw.scheduleIntervalMs !== null && raw.scheduleIntervalMs !== '') {
+    const num = Number(raw.scheduleIntervalMs);
+    if (Number.isFinite(num) && num > 0) {
+      scheduleIntervalMs = Math.floor(num);
+    }
+  } else if (typeof raw.scheduleCronOrIntervalMs === 'number' && Number.isFinite(raw.scheduleCronOrIntervalMs) && raw.scheduleCronOrIntervalMs > 0) {
+    scheduleIntervalMs = Math.floor(raw.scheduleCronOrIntervalMs);
+  }
+
+  let scheduleCron = null;
+  if (typeof raw.scheduleCron === 'string' && raw.scheduleCron.trim().length > 0) {
+    scheduleCron = raw.scheduleCron.trim();
+  } else if (typeof raw.scheduleCronOrIntervalMs === 'string' && raw.scheduleCronOrIntervalMs.trim().length > 0) {
+    const numericCandidate = Number(raw.scheduleCronOrIntervalMs);
+    if (Number.isFinite(numericCandidate) && numericCandidate > 0) {
+      scheduleIntervalMs = Math.floor(numericCandidate);
+    } else {
+      scheduleCron = raw.scheduleCronOrIntervalMs.trim();
+    }
+  }
+
+  const allowedDomains = Array.isArray(raw.allowedDomains)
+    ? raw.allowedDomains
+        .map((d) => String(d || '').trim().toLowerCase())
+        .filter((d) => d.length > 0)
+    : [];
+
+  const steps = Array.isArray(raw.steps)
+    ? raw.steps.map((s, idx) => {
+        if (typeof s === 'string') {
+          return { index: idx, instruction: s.trim() };
+        }
+        return s && typeof s === 'object' ? { ...s } : { index: idx, instruction: String(s) };
+      })
+    : [];
+
+  return {
+    id:
+      typeof raw.id === 'string' && raw.id.trim().length > 0
+        ? raw.id.trim()
+        : `pb_${Date.now().toString(36)}_${crypto.randomBytes(4).toString('hex')}`,
+    name: String(raw.name || '').trim(),
+    description: String(raw.description || '').trim(),
+    prompt: String(raw.prompt || '').trim(),
+    steps,
+    target: PLAYBOOK_TARGETS.includes(raw.target) ? raw.target : 'auto',
+    allowedDomains,
+    scheduleIntervalMs,
+    scheduleCron,
+    enabled: raw.enabled !== undefined ? Boolean(raw.enabled) : Boolean(scheduleIntervalMs || scheduleCron),
+    failSafePause: raw.failSafePause !== undefined ? Boolean(raw.failSafePause) : true,
+    createdAt: raw.createdAt || now,
+    updatedAt: raw.updatedAt || now,
+    lastRunAt: raw.lastRunAt || null,
+    runCount: Number.isFinite(Number(raw.runCount)) && Number(raw.runCount) >= 0 ? Math.floor(Number(raw.runCount)) : 0,
+  };
+}
+
+/**
+ * Validate a v2.0 Playbook definition object.
+ */
+export function validatePlaybook(obj) {
+  const errors = [];
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+    return { valid: false, errors: ['Playbook must be a JSON object'], error: 'Playbook must be a JSON object' };
+  }
+
+  const name = typeof obj.name === 'string' ? obj.name.trim() : '';
+  if (!name) {
+    errors.push('Playbook name must be a non-empty string');
+  } else if (name.length > 160) {
+    errors.push('Playbook name must be 160 characters or fewer');
+  }
+
+  const hasPrompt = typeof obj.prompt === 'string' && obj.prompt.trim().length > 0;
+  const hasSteps = Array.isArray(obj.steps) && obj.steps.length > 0;
+  if (!hasPrompt && !hasSteps) {
+    errors.push('Playbook must include a non-empty prompt or at least one step');
+  }
+
+  if (obj.steps !== undefined && !Array.isArray(obj.steps)) {
+    errors.push('Playbook steps must be an array');
+  }
+
+  if (obj.target !== undefined && !PLAYBOOK_TARGETS.includes(obj.target)) {
+    errors.push(`Playbook target must be one of: ${PLAYBOOK_TARGETS.join(', ')}`);
+  }
+
+  if (obj.allowedDomains !== undefined) {
+    if (!Array.isArray(obj.allowedDomains)) {
+      errors.push('Playbook allowedDomains must be an array of domain strings');
+    } else if (obj.allowedDomains.some((d) => typeof d !== 'string' || d.trim().length === 0)) {
+      errors.push('Playbook allowedDomains entries must be non-empty strings');
+    }
+  }
+
+  if (obj.scheduleIntervalMs !== undefined && obj.scheduleIntervalMs !== null) {
+    const interval = Number(obj.scheduleIntervalMs);
+    if (!Number.isFinite(interval) || interval <= 0) {
+      errors.push('Playbook scheduleIntervalMs must be a positive number');
+    }
+  }
+
+  if (obj.scheduleCron !== undefined && obj.scheduleCron !== null) {
+    if (typeof obj.scheduleCron !== 'string' || obj.scheduleCron.trim().length === 0) {
+      errors.push('Playbook scheduleCron must be a non-empty string');
+    }
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors,
+    error: errors[0] || null,
+  };
 }

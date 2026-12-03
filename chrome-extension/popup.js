@@ -42,10 +42,10 @@ const els = {
 };
 
 const PACK_TOOL_COUNTS = {
-  navigator: 3,
-  a11yVision: 2,
-  domAction: 4,
-  researchClipper: 2,
+  navigator: 5,
+  a11yVision: 3,
+  domAction: 6,
+  researchClipper: 3,
 };
 
 let currentState = null;

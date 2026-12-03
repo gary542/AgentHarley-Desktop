@@ -11,16 +11,26 @@ export {
   stripHiddenUnicode,
 } from './prompt-guard.mjs';
 
-export { checkRedLines } from './red-lines.mjs';
+export { checkRedLines, detectBip39SeedPhrase } from './red-lines.mjs';
 
 export {
   EgressPolicy,
   checkSsrf,
   scanDlpSecrets,
+  scanMemoryWrite,
   redactSecrets,
   isValidLuhn,
   matchDomainPattern,
 } from './egress-policy.mjs';
+
+export {
+  MUTATION_INTENT_KEYWORDS,
+  AUTONOMOUS_READ_TOOLS,
+  MUTATION_GUARDED_TOOLS,
+  sanitizeFilledFields,
+  isMutationIntent,
+  evaluateMutationGate,
+} from './mutation-guard.mjs';
 
 export {
   SupplyChainGuard,

@@ -58,6 +58,21 @@ export const BRIDGE_METHODS = Object.freeze({
   BROWSER_FILL_FORM_BATCH: 'browser_fill_form_batch',
   BROWSER_RECORD_START: 'browser_record_start',
   BROWSER_RECORD_STOP: 'browser_record_stop',
+  // Wave 2 · Pack 5 (Workspace Orchestrator)
+  BROWSER_GROUP_TABS: 'browser_group_tabs',
+  BROWSER_DEDUPE_TABS: 'browser_dedupe_tabs',
+  BROWSER_SAVE_WORKSPACE: 'browser_save_workspace',
+  BROWSER_RESTORE_WORKSPACE: 'browser_restore_workspace',
+  BROWSER_SEARCH_BOOKMARKS: 'browser_search_bookmarks',
+  BROWSER_SEARCH_HISTORY: 'browser_search_history',
+  // Wave 2 · Pack 7 Extended (PDF & Downloads)
+  BROWSER_EXPORT_PAGE_PDF: 'browser_export_page_pdf',
+  BROWSER_LIST_DOWNLOADS: 'browser_list_downloads',
+  // Wave 2 · Pack 9 (DevTools Inspector)
+  BROWSER_CAPTURE_CONSOLE: 'browser_capture_console',
+  BROWSER_CAPTURE_NETWORK: 'browser_capture_network',
+  BROWSER_INSPECT_A11Y_AUDIT: 'browser_inspect_a11y_audit',
+  BROWSER_FULLPAGE_SCREENSHOT: 'browser_fullpage_screenshot',
   RESEARCH_EXPORT: 'research_export',
 });
 
@@ -89,6 +104,18 @@ export const BROWSER_TOOL_NAMES = Object.freeze([
   BRIDGE_METHODS.BROWSER_FILL_FORM_BATCH,
   BRIDGE_METHODS.BROWSER_RECORD_START,
   BRIDGE_METHODS.BROWSER_RECORD_STOP,
+  BRIDGE_METHODS.BROWSER_GROUP_TABS,
+  BRIDGE_METHODS.BROWSER_DEDUPE_TABS,
+  BRIDGE_METHODS.BROWSER_SAVE_WORKSPACE,
+  BRIDGE_METHODS.BROWSER_RESTORE_WORKSPACE,
+  BRIDGE_METHODS.BROWSER_SEARCH_BOOKMARKS,
+  BRIDGE_METHODS.BROWSER_SEARCH_HISTORY,
+  BRIDGE_METHODS.BROWSER_EXPORT_PAGE_PDF,
+  BRIDGE_METHODS.BROWSER_LIST_DOWNLOADS,
+  BRIDGE_METHODS.BROWSER_CAPTURE_CONSOLE,
+  BRIDGE_METHODS.BROWSER_CAPTURE_NETWORK,
+  BRIDGE_METHODS.BROWSER_INSPECT_A11Y_AUDIT,
+  BRIDGE_METHODS.BROWSER_FULLPAGE_SCREENSHOT,
   BRIDGE_METHODS.RESEARCH_EXPORT,
 ]);
 
@@ -343,6 +370,110 @@ export const BROWSER_TOOL_SCHEMAS = Object.freeze({
       saveAsPlaybook: { type: 'boolean', description: 'Automatically persist recorded steps as a reusable Playbook.' },
       playbookName: { type: 'string', description: 'Playbook name when saveAsPlaybook is true.' },
       description: { type: 'string', description: 'Optional Playbook description.' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_GROUP_TABS]: {
+    description: 'Group user-authorized tabs into a color-coded Chrome Tab Group (scoped strictly to allowedTabIds).',
+    required: ['title'],
+    properties: {
+      title: { type: 'string', description: 'Tab group title (e.g. "Amber · Research").' },
+      color: { type: 'string', description: 'grey | blue | red | yellow | green | pink | purple | cyan | orange' },
+      tabIds: { type: 'array', items: { type: 'number' }, description: 'Authorized tab IDs to group (defaults to all allowed tabs).' },
+      collapsed: { type: 'boolean', description: 'Collapse the group after creating (default false).' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_DEDUPE_TABS]: {
+    description: 'Detect duplicate or stale authorized tabs and optionally close duplicates (dryRun defaults to true; never touches unauthorized tabs).',
+    required: [],
+    properties: {
+      dryRun: { type: 'boolean', description: 'Preview duplicates without closing tabs (default true).' },
+      ignoreHash: { type: 'boolean', description: 'Ignore URL #fragment when comparing duplicates (default true).' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_SAVE_WORKSPACE]: {
+    description: 'Save current authorized non-sensitive tabs as a named workspace (automatically excludes banking/auth/sensitive portals).',
+    required: ['name'],
+    properties: {
+      name: { type: 'string', description: 'Workspace name (e.g. "Q4 Competitor Pricing").' },
+      saveToBookmarks: { type: 'boolean', description: 'Also mirror into a Chrome Bookmarks folder if bookmarks permission is granted.' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_RESTORE_WORKSPACE]: {
+    description: 'Restore a previously saved named workspace by opening its safe http(s) tabs and auto-scoping them.',
+    required: ['name'],
+    properties: {
+      name: { type: 'string', description: 'Saved workspace name to restore (omit or pass listOnly:true to list saved workspaces).' },
+      listOnly: { type: 'boolean', description: 'Return all saved workspace names without opening tabs.' },
+      groupTabs: { type: 'boolean', description: 'Place restored tabs into a matching Tab Group (default true).' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_SEARCH_BOOKMARKS]: {
+    description: 'Search Chrome bookmarks locally while stripping URL query-string tokens and filtering sensitive portals.',
+    required: ['query'],
+    properties: {
+      query: { type: 'string', description: 'Keyword or URL fragment to search in Chrome bookmarks.' },
+      limit: { type: 'number', description: 'Maximum results to return (default 20, max 50).' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_SEARCH_HISTORY]: {
+    description: 'Search recent Chrome browsing history locally while stripping URL tokens and filtering sensitive portals.',
+    required: ['query'],
+    properties: {
+      query: { type: 'string', description: 'Keyword or domain to search in recent Chrome history.' },
+      daysBack: { type: 'number', description: 'Lookback window in days (default 7, max 90).' },
+      limit: { type: 'number', description: 'Maximum results to return (default 20, max 50).' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_EXPORT_PAGE_PDF]: {
+    description: 'Capture a clean PDF archive of an authorized tab (via CDP Page.printToPDF) and persist into .harley-data/exports/. Blocked on sensitive portals.',
+    required: [],
+    properties: {
+      tabId: { type: 'number', description: 'Optional target tab ID.' },
+      title: { type: 'string', description: 'Optional title/filename for the exported PDF.' },
+      landscape: { type: 'boolean', description: 'Use landscape orientation (default false).' },
+      printBackground: { type: 'boolean', description: 'Include background colors/images (default true).' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_LIST_DOWNLOADS]: {
+    description: 'List recent Chrome downloads metadata (filename, mime, state, fileSize, startTime) without reading file contents.',
+    required: [],
+    properties: {
+      query: { type: 'string', description: 'Optional filename filter.' },
+      limit: { type: 'number', description: 'Maximum items to return (default 15, max 50).' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_CAPTURE_CONSOLE]: {
+    description: 'Capture console.error, console.warn, and uncaught exceptions from an authorized tab (DLP-scrubbed).',
+    required: [],
+    properties: {
+      tabId: { type: 'number', description: 'Optional target tab ID.' },
+      levels: { type: 'array', items: { type: 'string' }, description: 'Filter levels: error, warn, log (default ["error","warn"]).' },
+      limit: { type: 'number', description: 'Maximum entries (default 50).' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_CAPTURE_NETWORK]: {
+    description: 'Capture failing XHR/Fetch requests (4xx/5xx, status, timing, sanitized URL). Strictly strips Authorization, Cookie, Set-Cookie, and API keys.',
+    required: [],
+    properties: {
+      tabId: { type: 'number', description: 'Optional target tab ID.' },
+      onlyErrors: { type: 'boolean', description: 'Return only 4xx/5xx or network failures (default true).' },
+      limit: { type: 'number', description: 'Maximum requests to return (default 40).' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_INSPECT_A11Y_AUDIT]: {
+    description: 'Run a read-only accessibility & Core Web Vitals audit (missing alt, unlabeled inputs, empty controls, heading skips, navigation/LCP/CLS metrics).',
+    required: [],
+    properties: {
+      tabId: { type: 'number', description: 'Optional target tab ID.' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_FULLPAGE_SCREENSHOT]: {
+    description: 'Capture a full-scroll page screenshot via CDP Page.captureScreenshot (captureBeyondViewport). Blocked on sensitive portals.',
+    required: [],
+    properties: {
+      tabId: { type: 'number', description: 'Optional target tab ID.' },
+      format: { type: 'string', description: 'png | jpeg (default png).' },
+      quality: { type: 'number', description: 'JPEG quality 1-100.' },
     },
   },
   [BRIDGE_METHODS.RESEARCH_EXPORT]: {

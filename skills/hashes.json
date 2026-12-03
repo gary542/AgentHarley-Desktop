@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "algorithm": "sha256",
-  "generatedAt": "2026-12-03T11:21:12.690Z",
+  "generatedAt": "2026-12-03T11:48:53.587Z",
   "skills": {
     "builtin-browser-ops": {
       "path": "skills/builtin-browser-ops/SKILL.md",
@@ -37,6 +37,11 @@
       "path": "skills/research-intelligence-copilot/SKILL.md",
       "sha256": "e2b83b6a9cf77299f68e698dc0517caa547156ac0a41868a718590f58f490a96",
       "bytes": 3642
+    },
+    "workspace-devtools-inspector": {
+      "path": "skills/workspace-devtools-inspector/SKILL.md",
+      "sha256": "ec32689c702b15a3b729bd0abab12f7480680de4956f8b0c1012039e2929403f",
+      "bytes": 3551
     }
   }
 }

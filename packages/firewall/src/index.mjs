@@ -19,6 +19,9 @@ export {
   scanDlpSecrets,
   scanMemoryWrite,
   redactSecrets,
+  sanitizeTelemetryUrl,
+  isSensitiveDomainUrl,
+  scrubSensitiveTelemetry,
   isValidLuhn,
   matchDomainPattern,
 } from './egress-policy.mjs';

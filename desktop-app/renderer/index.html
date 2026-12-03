@@ -166,7 +166,7 @@
             </span>
             <span class="nav-text">
               <span class="nav-label">Bridge &amp; Skills</span>
-              <span class="nav-sub">26 Tools · 7 Skills</span>
+              <span class="nav-sub">38 Tools · 8 Skills</span>
             </span>
             <span class="nav-dot" id="dot-bridge"></span>
           </button>
@@ -621,6 +621,7 @@
                       <option value="markdown">Markdown (.md)</option>
                       <option value="csv">CSV (.csv)</option>
                       <option value="json">JSON (.json)</option>
+                      <option value="pdf">PDF (.pdf)</option>
                     </select>
                     <button class="btn-ghost-sm" id="btn-refresh-exports">Refresh</button>
                   </div>
@@ -879,14 +880,14 @@
         </section>
 
         <!-- ============================================================ -->
-        <!-- WORKSPACE 6: CHROME EXTENSION BRIDGE & SKILLS (26 TOOLS / 7) -->
+        <!-- WORKSPACE 6: CHROME EXTENSION BRIDGE & SKILLS (38 TOOLS / 8) -->
         <!-- ============================================================ -->
         <section class="workspace" id="view-bridge" data-view="bridge">
           <div class="workspace-scroll">
             <div class="section-header">
               <div>
                 <h1 class="page-title">Chrome Extension Bridge &amp; Skills Registry</h1>
-                <p class="page-subtitle">Scoped Chrome MV3 WebSocket Bridge · 26 Tools across 7 Modular Packs · Side Panel · 7 SHA-256 Verified SKILL.md Packages</p>
+                <p class="page-subtitle">Scoped Chrome MV3 WebSocket Bridge · 38 Tools across 9 Modular Packs · Side Panel · 8 SHA-256 Verified SKILL.md Packages</p>
               </div>
               <div class="header-actions">
                 <button class="btn-ghost" id="btn-verify-skills">Verify Skill Hashes</button>
@@ -930,10 +931,10 @@
                 </div>
               </div>
 
-              <!-- One-Click Run Tool Test Panel (All 26 Tools across 7 Packs) -->
+              <!-- One-Click Run Tool Test Panel (All 38 Tools across 9 Packs) -->
               <div class="glass-card stagger" style="--i:1">
                 <div class="card-header">
-                  <h2 class="card-title">Run Bridge Tool Test (26 Tools)</h2>
+                  <h2 class="card-title">Run Bridge Tool Test (38 Tools)</h2>
                   <span class="pill-tag amber">JSON-RPC 2.0</span>
                 </div>
                 <div class="form-row-2">
@@ -972,13 +973,29 @@
                         <option value="browser_extract_video_transcript">browser_extract_video_transcript</option>
                         <option value="browser_highlight_and_annotate">browser_highlight_and_annotate</option>
                       </optgroup>
-                      <optgroup label="Form Co-Pilot Pack (2 · v2.1)">
+                      <optgroup label="Form & PDF Co-Pilot Pack (4 · v2.1+2.2)">
                         <option value="browser_map_form_fields">browser_map_form_fields</option>
                         <option value="browser_fill_form_batch">browser_fill_form_batch</option>
+                        <option value="browser_export_page_pdf">browser_export_page_pdf (v2.2)</option>
+                        <option value="browser_list_downloads">browser_list_downloads (v2.2)</option>
                       </optgroup>
                       <optgroup label="Macro Recorder Pack (2 · v2.1)">
                         <option value="browser_record_start">browser_record_start</option>
                         <option value="browser_record_stop">browser_record_stop</option>
+                      </optgroup>
+                      <optgroup label="Workspace & Tabs Orchestrator Pack (6 · v2.2)">
+                        <option value="browser_group_tabs">browser_group_tabs</option>
+                        <option value="browser_dedupe_tabs">browser_dedupe_tabs</option>
+                        <option value="browser_save_workspace">browser_save_workspace</option>
+                        <option value="browser_restore_workspace">browser_restore_workspace</option>
+                        <option value="browser_search_bookmarks">browser_search_bookmarks</option>
+                        <option value="browser_search_history">browser_search_history</option>
+                      </optgroup>
+                      <optgroup label="DevTools Inspector Pack (4 · v2.2)">
+                        <option value="browser_capture_console">browser_capture_console</option>
+                        <option value="browser_capture_network">browser_capture_network</option>
+                        <option value="browser_inspect_a11y_audit">browser_inspect_a11y_audit</option>
+                        <option value="browser_fullpage_screenshot">browser_fullpage_screenshot</option>
                       </optgroup>
                     </select>
                   </div>
@@ -1003,26 +1020,26 @@
               </div>
             </div>
 
-            <!-- Modular Extension Tool Packs (26 Tools across 7 Packs) -->
+            <!-- Modular Extension Tool Packs (38 Tools across 9 Packs) -->
             <div class="glass-card stagger" style="--i:2">
               <div class="card-header">
                 <div>
-                  <h2 class="card-title">Modular Browser Tool Packs (7 Packs · 26 Tools)</h2>
-                  <span class="card-sub">Available identically across AgentHarley Built-In Browser, Chrome MV3 Bridge &amp; Chrome Side Panel</span>
+                  <h2 class="card-title">Modular Browser Tool Packs (9 Packs · 38 Tools)</h2>
+                  <span class="card-sub">Available across AgentHarley Built-In Browser, Chrome MV3 Bridge v2.2 &amp; Chrome Side Panel</span>
                 </div>
-                <span class="pill-tag amber">17 → 26 Tools</span>
+                <span class="pill-tag amber">26 → 38 Tools</span>
               </div>
               <div class="tool-packs-grid" id="tool-packs-grid"></div>
             </div>
 
-            <!-- Skills Registry (7/7 Verified) -->
+            <!-- Skills Registry (8/8 Verified) -->
             <div class="glass-card stagger" style="--i:3">
               <div class="card-header">
                 <div>
                   <h2 class="card-title">Skills Registry (<code>skills/*/SKILL.md</code>)</h2>
                   <span class="card-sub">OpenClaw-compatible YAML frontmatter skills verified against SHA-256 supply-chain baseline</span>
                 </div>
-                <span class="pill-tag emerald" id="skills-verified-summary">7/7 SHA-256 Verified</span>
+                <span class="pill-tag emerald" id="skills-verified-summary">8/8 SHA-256 Verified</span>
               </div>
               <div class="skills-grid" id="skills-registry-grid"></div>
             </div>

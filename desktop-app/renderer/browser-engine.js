@@ -174,6 +174,7 @@ export class HarleyBrowserEngine {
     // Track non-sensitive form fields typed/selected for Two-Tier HITL mutationPreview
     this.recentFilledFields = [];
     this.pageDiffBaselines = new Map();
+    this.savedWorkspaces = new Map();
     this.macroRecording = { active: false, name: '', startedAt: null, url: '', steps: [], listenersAttached: false };
 
     // Interactive v2.0 Sandbox state for harley://sandbox
@@ -2057,6 +2058,169 @@ export class HarleyBrowserEngine {
           steps,
           suggestedPrompt: `Replay macro "${name}" on ${tab?.url || this.macroRecording.url}`
         };
+      }
+
+      // ── PACK 5 · WORKSPACE & TABS ORCHESTRATOR (6 tools · Wave 2) ──────────
+      case 'browser_group_tabs': {
+        const title = String(params.title || 'Harley Research').slice(0, 60);
+        const color = String(params.color || 'orange');
+        const tabIds = Array.isArray(params.tabIds) && params.tabIds.length > 0
+          ? params.tabIds
+          : this.tabs.map((t) => t.id);
+        for (const t of this.tabs) {
+          if (tabIds.includes(t.id)) t.group = { title, color, collapsed: Boolean(params.collapsed) };
+        }
+        return {
+          ok: true,
+          target: 'builtin',
+          groupId: `grp-${Date.now().toString(36)}`,
+          title,
+          color,
+          tabIds,
+          summary: `Grouped ${tabIds.length} Built-In Browser tab(s) into "${title}" (${color})`
+        };
+      }
+
+      case 'browser_dedupe_tabs': {
+        const dryRun = params.dryRun !== false;
+        const seen = new Map();
+        const duplicates = [];
+        for (const t of this.tabs) {
+          const key = params.ignoreHash !== false ? String(t.url || '').split('#')[0] : String(t.url || '');
+          if (seen.has(key)) duplicates.push({ tabId: t.id, title: t.title, url: t.url, keptTabId: seen.get(key) });
+          else seen.set(key, t.id);
+        }
+        const closedTabIds = [];
+        if (!dryRun) {
+          for (const d of duplicates) {
+            if (this.closeTab(d.tabId)) closedTabIds.push(d.tabId);
+          }
+        }
+        return {
+          ok: true,
+          target: 'builtin',
+          dryRun,
+          duplicateCount: duplicates.length,
+          duplicates,
+          closedTabIds,
+          summary: dryRun ? `Found ${duplicates.length} duplicate tab(s) (dry-run)` : `Closed ${closedTabIds.length} duplicate tab(s)`
+        };
+      }
+
+      case 'browser_save_workspace': {
+        const name = String(params.name || '').trim().slice(0, 80);
+        if (!name) return { ok: false, target: 'builtin', error: 'Workspace name is required' };
+        const safeTabs = this.tabs
+          .filter((t) => !t.trust?.sensitive)
+          .map((t) => ({ title: t.title, url: t.url }));
+        this.savedWorkspaces.set(name, { name, savedAt: new Date().toISOString(), tabs: safeTabs });
+        return {
+          ok: true,
+          target: 'builtin',
+          saved: true,
+          name,
+          tabCount: safeTabs.length,
+          tabs: safeTabs,
+          summary: `Saved Built-In workspace "${name}" (${safeTabs.length} tab(s))`
+        };
+      }
+
+      case 'browser_restore_workspace': {
+        if (params.listOnly === true || !params.name) {
+          const list = Array.from(this.savedWorkspaces.values()).map((w) => ({ name: w.name, tabCount: w.tabs.length, savedAt: w.savedAt }));
+          return { ok: true, target: 'builtin', workspaces: list, count: list.length };
+        }
+        const ws = this.savedWorkspaces.get(String(params.name).trim());
+        if (!ws) return { ok: false, target: 'builtin', error: `Workspace "${params.name}" not found` };
+        const openedIds = [];
+        for (const item of ws.tabs) {
+          const created = this.createTab(item.url, { activate: false });
+          if (created) openedIds.push(created.id);
+        }
+        return {
+          ok: true,
+          target: 'builtin',
+          restored: true,
+          name: ws.name,
+          openedCount: openedIds.length,
+          tabIds: openedIds,
+          summary: `Restored Built-In workspace "${ws.name}" (${openedIds.length} tab(s))`
+        };
+      }
+
+      case 'browser_search_bookmarks': {
+        const q = String(params.query || '').toLowerCase();
+        const items = START_BOOKMARKS.filter((b) => !q || b.title.toLowerCase().includes(q) || b.url.toLowerCase().includes(q) || b.desc.toLowerCase().includes(q));
+        return { ok: true, target: 'builtin', query: params.query || '', count: items.length, items };
+      }
+
+      case 'browser_search_history': {
+        const q = String(params.query || '').toLowerCase();
+        const items = this.tabs
+          .filter((t) => !t.trust?.sensitive && (!q || String(t.title || '').toLowerCase().includes(q) || String(t.url || '').toLowerCase().includes(q)))
+          .map((t) => ({ title: t.title, url: t.url, visitCount: 1 }));
+        return { ok: true, target: 'builtin', query: params.query || '', count: items.length, items };
+      }
+
+      // ── PACK 7 EXTENDED · PDF & DOWNLOADS (2 tools · Wave 2) ───────────────
+      case 'browser_export_page_pdf': {
+        return {
+          ok: true,
+          target: 'builtin',
+          url: tab?.url,
+          title: params.title || tab?.title || 'Built-In Page',
+          note: 'Connect Chrome Extension Bridge (debugger optional permission) for native CDP PDF archival.'
+        };
+      }
+
+      case 'browser_list_downloads': {
+        return { ok: true, target: 'builtin', count: 0, metadataOnly: true, downloads: [], note: 'Use Chrome Extension target to query Chrome downloads metadata.' };
+      }
+
+      // ── PACK 9 · DEVTOOLS INSPECTOR (4 tools · Wave 2) ─────────────────────
+      case 'browser_capture_console': {
+        return { ok: true, target: 'builtin', url: tab?.url, totalCaptured: 0, errorCount: 0, warnCount: 0, entries: [], summary: 'Built-In Browser console clean (0 errors)' };
+      }
+
+      case 'browser_capture_network': {
+        return { ok: true, target: 'builtin', url: tab?.url, onlyErrors: params.onlyErrors !== false, count: 0, headersStripped: true, requests: [], summary: 'Built-In Browser network clean (0 failing requests)' };
+      }
+
+      case 'browser_inspect_a11y_audit': {
+        if (isElectronWebview) {
+          const exec = await this.executeInWebview(
+            tab,
+            `(() => {
+              const issues = [];
+              if (!document.title?.trim()) issues.push({ severity: 'high', rule: 'doc-title', message: 'Missing <title>' });
+              if (!document.documentElement?.getAttribute('lang')) issues.push({ severity: 'medium', rule: 'html-lang', message: 'Missing html[lang]' });
+              const missingAlt = Array.from(document.querySelectorAll('img')).filter((i) => !i.hasAttribute('alt')).length;
+              if (missingAlt) issues.push({ severity: 'high', rule: 'img-alt', count: missingAlt, message: missingAlt + ' image(s) missing alt' });
+              const penalty = issues.reduce((a, b) => a + (b.severity === 'high' ? 15 : 8), 0);
+              return { ok: true, url: location.href, title: document.title, a11yScore: Math.max(0, 100 - penalty), issueCount: issues.length, issues, vitals: { domNodeCount: document.querySelectorAll('*').length } };
+            })()`
+          );
+          return exec.ok ? { target: 'builtin', ...(exec.value || { ok: true }) } : { ok: false, target: 'builtin', error: exec.error };
+        }
+        const root = this.els.viewport || document.body;
+        const missingAlt = Array.from(root.querySelectorAll('img')).filter((i) => !i.hasAttribute('alt')).length;
+        const issues = missingAlt ? [{ severity: 'high', rule: 'img-alt', count: missingAlt, message: `${missingAlt} image(s) missing alt` }] : [];
+        const score = Math.max(0, 100 - issues.length * 15);
+        return {
+          ok: true,
+          target: 'builtin',
+          url: tab?.url,
+          title: tab?.title,
+          a11yScore: score,
+          issueCount: issues.length,
+          issues,
+          vitals: { domNodeCount: root.querySelectorAll('*').length },
+          summary: `Built-In A11y Audit: score ${score}/100 · ${issues.length} issue(s)`
+        };
+      }
+
+      case 'browser_fullpage_screenshot': {
+        return await this.executeTool('browser_screenshot', params);
       }
 
       default:

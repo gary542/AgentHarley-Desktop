@@ -721,3 +721,136 @@ export class EgressPolicy {
     };
   }
 }
+
+const SENSITIVE_HEADER_KEYS_RE = /^(?:authorization|proxy-authorization|cookie|set-cookie|x-api-key|x-auth-token|x-access-token|x-csrf-token|x-session-token|api-key|apikey)$/i;
+const SENSITIVE_QUERY_KEYS_RE = /^(?:token|access_token|id_token|refresh_token|auth|key|apikey|api_key|secret|code|session|sessionid|sid|sig|signature|password|passwd|pwd|jwt|bearer)$/i;
+
+/**
+ * Strip sensitive query parameters (tokens, API keys, OAuth codes) from a URL string.
+ * @param {string} rawUrl
+ * @returns {string}
+ */
+export function sanitizeTelemetryUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+  try {
+    const u = new URL(rawUrl);
+    if (u.username || u.password) {
+      u.username = '';
+      u.password = '';
+    }
+    const keys = Array.from(u.searchParams.keys());
+    for (const k of keys) {
+      if (SENSITIVE_QUERY_KEYS_RE.test(k)) {
+        u.searchParams.set(k, '[REDACTED]');
+      }
+    }
+    return redactSecrets(u.toString());
+  } catch {
+    return redactSecrets(String(rawUrl));
+  }
+}
+
+/**
+ * Check if a URL belongs to a sensitive banking, password-manager, crypto, or OAuth portal.
+ * @param {string} rawUrl
+ * @returns {boolean}
+ */
+export function isSensitiveDomainUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  try {
+    const parsed = new URL(rawUrl);
+    const host = (parsed.hostname || '').toLowerCase();
+    for (const entry of DEFAULT_SENSITIVE_DOMAIN_PATTERNS) {
+      if (entry.pattern.test(host)) return true;
+    }
+    if (SENSITIVE_PATH_REGEX.test(parsed.pathname || '')) return true;
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+/**
+ * Wave 2 Security Scrubber for DevTools Network/Console telemetry, Bookmarks, History & Downloads.
+ * - Strips Authorization, Cookie, Set-Cookie, and API-key headers completely
+ * - Redacts sensitive query-string tokens and DLP secrets across all string values
+ * - Filters out items pointing to sensitive banking/auth/password-manager domains
+ *
+ * @param {string} toolName
+ * @param {any} payload
+ * @returns {{ scrubbed: any, strippedHeaders: number, filteredSensitiveItems: number, redactedSecretsCount: number }}
+ */
+export function scrubSensitiveTelemetry(toolName, payload) {
+  let strippedHeaders = 0;
+  let filteredSensitiveItems = 0;
+  let redactedSecretsCount = 0;
+
+  const filterSensitiveUrls = new Set([
+    'browser_search_bookmarks',
+    'browser_search_history',
+    'browser_save_workspace',
+  ]).has(toolName);
+
+  function scrubValue(val, keyName = '') {
+    if (val === null || val === undefined) return val;
+    if (typeof val === 'string') {
+      if (keyName === 'url' || keyName === 'href' || keyName === 'requestUrl' || keyName === 'referrer') {
+        const cleaned = sanitizeTelemetryUrl(val);
+        if (cleaned !== val) redactedSecretsCount += 1;
+        return cleaned;
+      }
+      const cleaned = redactSecrets(val);
+      if (cleaned !== val) redactedSecretsCount += 1;
+      return cleaned;
+    }
+    if (Array.isArray(val)) {
+      const out = [];
+      for (const item of val) {
+        if (
+          filterSensitiveUrls &&
+          item &&
+          typeof item === 'object' &&
+          typeof item.url === 'string' &&
+          isSensitiveDomainUrl(item.url)
+        ) {
+          filteredSensitiveItems += 1;
+          continue;
+        }
+        out.push(scrubValue(item));
+      }
+      return out;
+    }
+    if (typeof val === 'object') {
+      const out = {};
+      for (const [k, v] of Object.entries(val)) {
+        if (SENSITIVE_HEADER_KEYS_RE.test(k)) {
+          strippedHeaders += 1;
+          continue;
+        }
+        if ((k === 'headers' || k === 'requestHeaders' || k === 'responseHeaders') && v && typeof v === 'object' && !Array.isArray(v)) {
+          const cleanHeaders = {};
+          for (const [hk, hv] of Object.entries(v)) {
+            if (SENSITIVE_HEADER_KEYS_RE.test(hk)) {
+              strippedHeaders += 1;
+              continue;
+            }
+            cleanHeaders[hk] = scrubValue(hv, hk);
+          }
+          out[k] = cleanHeaders;
+          continue;
+        }
+        out[k] = scrubValue(v, k);
+      }
+      return out;
+    }
+    return val;
+  }
+
+  const scrubbed = scrubValue(payload);
+  return {
+    scrubbed,
+    strippedHeaders,
+    filteredSensitiveItems,
+    redactedSecretsCount,
+  };
+}

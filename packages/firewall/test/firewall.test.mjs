@@ -13,6 +13,7 @@ import {
   checkSsrf,
   scanDlpSecrets,
   scanMemoryWrite,
+  scrubSensitiveTelemetry,
   isValidLuhn,
   MUTATION_INTENT_KEYWORDS,
   sanitizeFilledFields,
@@ -756,5 +757,80 @@ describe('v2.0 Smart Two-Tier Autonomy Mutation Gate, Scheduled Playbook Fail-Sa
     assert.ok(submitBatch.approvalId);
     assert.ok(submitBatch.mutationPreview);
     assert.equal(submitBatch.mutationPreview.filledFields.length, 2);
+  });
+
+  it('enforces Wave 2 (v2.2) Pack 5/7/9 rules: autonomous safe tools, sensitive portal HITL, and telemetry header/token/domain scrubbing', () => {
+    const fw = createFirewall({ policyMode: 'balanced' });
+
+    const wave2Tools = [
+      'browser_group_tabs',
+      'browser_dedupe_tabs',
+      'browser_save_workspace',
+      'browser_restore_workspace',
+      'browser_search_bookmarks',
+      'browser_search_history',
+      'browser_export_page_pdf',
+      'browser_list_downloads',
+      'browser_capture_console',
+      'browser_capture_network',
+      'browser_inspect_a11y_audit',
+      'browser_fullpage_screenshot',
+    ];
+    for (const toolName of wave2Tools) {
+      const res = fw.evaluateAction({
+        source: 'agent',
+        type: 'tool_call',
+        toolName,
+        args: {},
+        targetUrl: 'https://docs.example.com/api',
+      });
+      assert.equal(res.verdict, VERDICTS.ALLOW, `Expected ALLOW for ${toolName} on safe domain`);
+    }
+
+    // PDF export / fullpage screenshot on banking portal -> REQUIRE_APPROVAL
+    const pdfBank = fw.evaluateAction({
+      source: 'agent',
+      type: 'tool_call',
+      toolName: 'browser_export_page_pdf',
+      args: {},
+      targetUrl: 'https://secure.chase.com/statements',
+    });
+    assert.equal(pdfBank.verdict, VERDICTS.REQUIRE_APPROVAL);
+
+    // Telemetry scrubber strips Authorization/Cookie/Set-Cookie headers, query tokens, and sensitive banking URLs
+    const fakeKey = ['sk', 'proj', 'Wave2TestKey999999999999999999'].join('-');
+    const netScrub = scrubSensitiveTelemetry('browser_capture_network', {
+      requests: [
+        {
+          url: 'https://api.example.com/v1/items?token=secret123&page=2',
+          status: 500,
+          headers: {
+            Authorization: 'Bearer super-secret-jwt',
+            Cookie: 'session=abc',
+            'Set-Cookie': 'sid=xyz',
+            'X-Api-Key': fakeKey,
+            'Content-Type': 'application/json',
+          },
+          error: `Upstream failed with key ${fakeKey}`,
+        },
+      ],
+    });
+    assert.equal(netScrub.strippedHeaders, 4);
+    assert.equal(netScrub.scrubbed.requests[0].headers.Authorization, undefined);
+    assert.equal(netScrub.scrubbed.requests[0].headers.Cookie, undefined);
+    assert.equal(netScrub.scrubbed.requests[0].headers['Set-Cookie'], undefined);
+    assert.equal(netScrub.scrubbed.requests[0].headers['Content-Type'], 'application/json');
+    assert.ok(netScrub.scrubbed.requests[0].url.includes('REDACTED'));
+    assert.ok(!netScrub.scrubbed.requests[0].error.includes(fakeKey));
+
+    const histScrub = scrubSensitiveTelemetry('browser_search_history', {
+      items: [
+        { title: 'Chase Online Banking', url: 'https://secure.chase.com/dashboard' },
+        { title: 'MDN Docs', url: 'https://developer.mozilla.org/en-US/docs?code=oauth999' },
+      ],
+    });
+    assert.equal(histScrub.filteredSensitiveItems, 1);
+    assert.equal(histScrub.scrubbed.items.length, 1);
+    assert.ok(histScrub.scrubbed.items[0].url.includes('REDACTED'));
   });
 });

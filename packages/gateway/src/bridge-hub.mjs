@@ -1,7 +1,28 @@
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
+import { scrubSensitiveTelemetry } from '../../firewall/src/index.mjs';
 
 const DEFAULT_RPC_TIMEOUT_MS = 15000;
+
+const TELEMETRY_SCRUB_TOOLS = new Set([
+  'browser_capture_network',
+  'browser_capture_console',
+  'browser_search_bookmarks',
+  'browser_search_history',
+  'browser_save_workspace',
+  'browser_list_downloads',
+]);
+
+const BROWSER_SCOPE_TOOLS = new Set([
+  'browser_list_tabs',
+  'browser_group_tabs',
+  'browser_dedupe_tabs',
+  'browser_save_workspace',
+  'browser_restore_workspace',
+  'browser_search_bookmarks',
+  'browser_search_history',
+  'browser_list_downloads',
+]);
 
 function makeId(prefix = 'rpc') {
   return `${prefix}_${Date.now().toString(36)}_${crypto.randomBytes(4).toString('hex')}`;
@@ -484,7 +505,7 @@ export class BridgeHub extends EventEmitter {
       client.type === 'chrome-extension' &&
       params.tabId !== undefined &&
       client.allowedTabIds.size > 0 &&
-      toolName !== 'browser_list_tabs' &&
+      !BROWSER_SCOPE_TOOLS.has(toolName) &&
       !client.allowedTabIds.has(params.tabId) &&
       !client.allowedTabIds.has(Number(params.tabId))
     ) {
@@ -537,26 +558,40 @@ export class BridgeHub extends EventEmitter {
         this._safeSend(client.socket, requestPayload);
       });
 
-      // 5. Sanitize untrusted web page content returned from browser tools (Indirect Prompt Injection defense!)
+      // 5. Scrub Wave 2 sensitive headers/tokens/domains BEFORE returning DevTools/Bookmarks/History/Downloads telemetry
       let sanitizedResult = rawResult;
+      let telemetryScrubMeta = null;
+      if (TELEMETRY_SCRUB_TOOLS.has(toolName) && sanitizedResult !== null && sanitizedResult !== undefined) {
+        const scrubRes = scrubSensitiveTelemetry(toolName, sanitizedResult);
+        sanitizedResult = scrubRes.scrubbed;
+        if (scrubRes.strippedHeaders > 0 || scrubRes.filteredSensitiveItems > 0 || scrubRes.redactedSecretsCount > 0) {
+          telemetryScrubMeta = {
+            strippedHeaders: scrubRes.strippedHeaders,
+            filteredSensitiveItems: scrubRes.filteredSensitiveItems,
+            redactedSecretsCount: scrubRes.redactedSecretsCount,
+          };
+        }
+      }
+
+      // 5b. Sanitize untrusted web page content returned from browser tools (Indirect Prompt Injection defense!)
       let outputFirewall = null;
       if (this.firewall && typeof this.firewall.evaluateAction === 'function') {
-        const serializedOutput = typeof rawResult === 'string' ? rawResult : JSON.stringify(rawResult ?? '');
-        if (serializedOutput.length > 0) {
+        const serializedOutput = typeof sanitizedResult === 'string' ? sanitizedResult : JSON.stringify(sanitizedResult ?? '');
+        if (serializedOutput.length > 0 && toolName !== 'browser_export_page_pdf' && toolName !== 'browser_fullpage_screenshot') {
           outputFirewall = this.firewall.evaluateAction({
             source: 'webpage',
             type: 'dom_snapshot',
             toolName,
-            targetUrl: rawResult?.url || targetUrl,
+            targetUrl: sanitizedResult?.url || targetUrl,
             content: serializedOutput,
             skillId,
           });
 
           if (outputFirewall.verdict === 'SANITIZE' && outputFirewall.sanitizedContent) {
-            if (typeof rawResult === 'string') {
+            if (typeof sanitizedResult === 'string') {
               sanitizedResult = outputFirewall.sanitizedContent;
-            } else if (rawResult && typeof rawResult === 'object') {
-              sanitizedResult = this._applySanitizedText(rawResult, outputFirewall);
+            } else if (sanitizedResult && typeof sanitizedResult === 'object') {
+              sanitizedResult = this._applySanitizedText(sanitizedResult, outputFirewall);
             }
           }
         }
@@ -591,6 +626,7 @@ export class BridgeHub extends EventEmitter {
         clientId: client.id,
         verdict: outputFirewall?.verdict || firewallResult.verdict,
         result: sanitizedResult,
+        telemetryScrubbed: telemetryScrubMeta || undefined,
         firewall: firewallResult,
         outputFirewall,
         durationMs: Date.now() - startedAt,

@@ -2,7 +2,7 @@
 
 > **Format Standard:** OpenClaw-Compatible Markdown + YAML Frontmatter (`SKILL.md`)  
 > **Parser & Validator:** `packages/shared/src/skills-parser.mjs`  
-> **Supply-Chain Baseline:** `skills/hashes.json` (7/7 SHA-256 Verified Built-In Skills)
+> **Supply-Chain Baseline:** `skills/hashes.json` (8/8 SHA-256 Verified Built-In Skills)
 
 Harley uses modular, human-readable **Skills** to define what tools the agent may invoke, under which capability scopes, and according to what operational instructions. Every skill is a self-contained `SKILL.md` file validated for schema conformance, least-privilege scopes, and SHA-256 integrity before registration in `packages/gateway/src/skill-registry.mjs`.
 
@@ -178,12 +178,19 @@ Verification runs automatically:
 - **Tools:** `browser_select_option`, `browser_press_key`, `browser_wait_for`, `browser_open_tab`, `browser_close_tab`, `browser_extract_table`, `research_export`
 - **Purpose:** Powers AgentHarley v2.0 multi-step autonomous browser workflows (up to 18 steps), reusable 1-click Playbooks, Fail-Safe Pause + Mobile Push enforcement on scheduled runs, and structured Markdown/CSV/JSON research exports persisted under `.harley-data/exports/`.
 
-### G. Research Intelligence, Form Co-Pilot & Macro Recorder — `research-intelligence-copilot` *(New in v2.1 Wave 1)*
+### G. Research Intelligence, Form Co-Pilot & Macro Recorder — `research-intelligence-copilot` *(v2.1 Wave 1)*
 - **Path:** `skills/research-intelligence-copilot/SKILL.md`
 - **Trust Level:** `builtin`
 - **Scopes:** `browser:read`, `browser:interact`, `research:extract`, `firewall:approval:request`, `model:infer`
 - **Tools:** `browser_extract_article_markdown`, `browser_extract_structured_data`, `browser_page_diff`, `browser_extract_video_transcript`, `browser_highlight_and_annotate`, `browser_map_form_fields`, `browser_fill_form_batch`, `browser_record_start`, `browser_record_stop`
-- **Purpose:** Adds Packs 6, 7, and 8 (26 total browser tools across 7 modular packs), Chrome Side Panel Co-Pilot, optional right-click context menus, secret-safe Macro-to-Playbook recording, and atomic React-safe non-sensitive batch form filling with Layer 3B sensitive-field hard blocks and submit HITL gates.
+- **Purpose:** Adds Packs 6, 7, and 8 (Chrome Side Panel Co-Pilot, optional right-click context menus, secret-safe Macro-to-Playbook recording, and atomic React-safe non-sensitive batch form filling with Layer 3B sensitive-field hard blocks and submit HITL gates).
+
+### H. Workspace Orchestrator, DevTools Inspector & PDF/Downloads Bridge — `workspace-devtools-inspector` *(New in v2.2 Wave 2)*
+- **Path:** `skills/workspace-devtools-inspector/SKILL.md`
+- **Trust Level:** `builtin`
+- **Scopes:** `browser:read`, `browser:tabs`, `browser:screenshot`, `research:extract`, `model:infer`
+- **Tools:** `browser_group_tabs`, `browser_dedupe_tabs`, `browser_save_workspace`, `browser_restore_workspace`, `browser_search_bookmarks`, `browser_search_history`, `browser_export_page_pdf`, `browser_list_downloads`, `browser_capture_console`, `browser_capture_network`, `browser_inspect_a11y_audit`, `browser_fullpage_screenshot`
+- **Purpose:** Adds Wave 2 Packs 5 & 9 plus Pack 7 Extended (**38 total browser tools across 9 packs**): scoped Tab Groups, dry-run tab dedupe, named workspaces, token-scrubbed bookmark/history recall, auth-header-stripped DevTools console/network capture, read-only A11y & Core Web Vitals audits, CDP full-page screenshots, PDF archival into `.harley-data/exports/`, and metadata-only downloads listing.
 
 ---
 

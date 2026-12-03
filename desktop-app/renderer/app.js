@@ -88,14 +88,24 @@ const DEFAULT_TOOL_PACKS = [
     ]
   },
   {
-    name: 'Form Co-Pilot Pack (2)',
-    desc: 'Semantic form field mapping & React-safe atomic batch filling (blocks passwords/cards; HITL on submit)',
-    tools: ['browser_map_form_fields', 'browser_fill_form_batch']
+    name: 'Form & PDF Co-Pilot Pack (4)',
+    desc: 'Semantic form mapping, atomic React-safe batch filling (blocks passwords/cards), CDP PDF archival & metadata-only downloads',
+    tools: ['browser_map_form_fields', 'browser_fill_form_batch', 'browser_export_page_pdf', 'browser_list_downloads']
   },
   {
     name: 'Macro Recorder Pack (2)',
     desc: 'Demonstrate click/input workflows in Chrome & auto-save directly to Harley Playbooks (masks secrets)',
     tools: ['browser_record_start', 'browser_record_stop']
+  },
+  {
+    name: 'Workspace & Tabs Orchestrator Pack (6)',
+    desc: 'Scoped Chrome Tab Groups, dry-run dedupe, named workspaces & token-scrubbed bookmark/history recall',
+    tools: ['browser_group_tabs', 'browser_dedupe_tabs', 'browser_save_workspace', 'browser_restore_workspace', 'browser_search_bookmarks', 'browser_search_history']
+  },
+  {
+    name: 'DevTools Inspector Pack (4)',
+    desc: 'Read-only console errors, auth-header-stripped network failures, A11y & Core Web Vitals audit, and full-page CDP screenshots',
+    tools: ['browser_capture_console', 'browser_capture_network', 'browser_inspect_a11y_audit', 'browser_fullpage_screenshot']
   }
 ];
 
@@ -125,7 +135,19 @@ const TOOL_TEST_PRESET_ARGS = {
   browser_map_form_fields: '{}',
   browser_fill_form_batch: '{\n  "fields": [\n    { "ref": "e1", "label": "Researcher Name", "value": "Alex Mercer" },\n    { "ref": "e2", "label": "Research Topic", "value": "Wave 1 Extension Benchmarks" }\n  ],\n  "submit": false\n}',
   browser_record_start: '{\n  "name": "Morning Research Workflow"\n}',
-  browser_record_stop: '{\n  "name": "Morning Research Workflow",\n  "saveAsPlaybook": true\n}'
+  browser_record_stop: '{\n  "name": "Morning Research Workflow",\n  "saveAsPlaybook": true\n}',
+  browser_group_tabs: '{\n  "title": "Amber · Research",\n  "color": "orange"\n}',
+  browser_dedupe_tabs: '{\n  "dryRun": true,\n  "ignoreHash": true\n}',
+  browser_save_workspace: '{\n  "name": "Q4 Research Sprint"\n}',
+  browser_restore_workspace: '{\n  "name": "Q4 Research Sprint",\n  "groupTabs": true\n}',
+  browser_search_bookmarks: '{\n  "query": "sandbox",\n  "limit": 15\n}',
+  browser_search_history: '{\n  "query": "harley",\n  "daysBack": 7,\n  "limit": 15\n}',
+  browser_export_page_pdf: '{\n  "title": "Harley Research Archive",\n  "printBackground": true\n}',
+  browser_list_downloads: '{\n  "limit": 15\n}',
+  browser_capture_console: '{\n  "levels": ["error", "warn"],\n  "limit": 30\n}',
+  browser_capture_network: '{\n  "onlyErrors": true,\n  "limit": 30\n}',
+  browser_inspect_a11y_audit: '{}',
+  browser_fullpage_screenshot: '{\n  "format": "png"\n}'
 };
 
 const DEFAULT_ROUTING_PROFILES = {
@@ -1596,8 +1618,8 @@ function renderExportsView() {
   container.innerHTML = filtered
     .map((ex) => {
       const fmt = String(ex.format || 'markdown').toLowerCase();
-      const ext = fmt === 'csv' ? 'CSV' : fmt === 'json' ? 'JSON' : 'MD';
-      const tagClass = fmt === 'csv' ? 'emerald' : fmt === 'json' ? 'sky' : 'amber';
+      const ext = fmt === 'csv' ? 'CSV' : fmt === 'json' ? 'JSON' : fmt === 'pdf' ? 'PDF' : 'MD';
+      const tagClass = fmt === 'csv' ? 'emerald' : fmt === 'json' ? 'sky' : fmt === 'pdf' ? 'rose' : 'amber';
       return `
         <div class="export-row-card" data-export-id="${escapeHtml(ex.id)}">
           <div>
@@ -2454,7 +2476,8 @@ async function refreshBridgeAndSkills() {
         { name: 'mobile-voice-messenger', description: 'Android voice note ingestion, Quick Playbooks & push status dispatch', verified: true, enabled: true, scopes: ['mobile:voice', 'mobile:push'], sha256: 'verified-baseline' },
         { name: 'firewall-guardian', description: '5-layer threat scanning, Two-Tier Submit HITL & Memory DLP protection', verified: true, enabled: true, scopes: ['firewall:inspect'], sha256: 'verified-baseline' },
         { name: 'playbook-automator', description: 'Reusable Playbooks, Fail-Safe scheduled runs & .md/.csv/.json research exports', verified: true, enabled: true, scopes: ['browser:read', 'storage:playbooks', 'storage:exports'], sha256: 'verified-baseline' },
-        { name: 'research-intelligence-copilot', description: 'Reader Markdown, JSON-LD/OG schemas, page diffs, video transcripts, batch form copilot & macro recorder', verified: true, enabled: true, scopes: ['browser:read', 'browser:interact', 'research:extract'], sha256: 'verified-baseline' }
+        { name: 'research-intelligence-copilot', description: 'Reader Markdown, JSON-LD/OG schemas, page diffs, video transcripts, batch form copilot & macro recorder', verified: true, enabled: true, scopes: ['browser:read', 'browser:interact', 'research:extract'], sha256: 'verified-baseline' },
+        { name: 'workspace-devtools-inspector', description: 'Tab Groups, Workspaces, Bookmarks/History recall, CDP DevTools console/network/A11y, PDF archival & downloads', verified: true, enabled: true, scopes: ['browser:read', 'browser:tabs', 'browser:screenshot', 'research:extract'], sha256: 'verified-baseline' }
       ];
     }
   }

@@ -2030,6 +2030,18 @@
         return window.__HARLEY_PACKS__?.macroRecorder
           ? window.__HARLEY_PACKS__.macroRecorder.recordStop(params)
           : { ok: false, error: "Macro Recorder pack not loaded." };
+      case "capture_console":
+        return window.__HARLEY_PACKS__?.devtoolsInspector
+          ? window.__HARLEY_PACKS__.devtoolsInspector.captureConsole(params)
+          : { ok: false, error: "DevTools Inspector pack not loaded." };
+      case "capture_network":
+        return window.__HARLEY_PACKS__?.devtoolsInspector
+          ? window.__HARLEY_PACKS__.devtoolsInspector.captureNetwork(params)
+          : { ok: false, error: "DevTools Inspector pack not loaded." };
+      case "inspect_a11y_audit":
+        return window.__HARLEY_PACKS__?.devtoolsInspector
+          ? window.__HARLEY_PACKS__.devtoolsInspector.inspectA11yAudit(params)
+          : { ok: false, error: "DevTools Inspector pack not loaded." };
       default:
         return { ok: false, error: `Unknown content tool action: ${String(action)}` };
     }

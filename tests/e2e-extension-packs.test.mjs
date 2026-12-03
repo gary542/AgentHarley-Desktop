@@ -241,8 +241,8 @@ describe('AgentHarley Wave 1 (v2.1) Extension Packs 6, 7 & 8 E2E Suite', () => {
 
   it('registers 7th verified skill research-intelligence-copilot and all 26 browser tools', async () => {
     const statusRes = await (await fetch(`${baseUrl}/api/status`)).json();
-    assert.equal(statusRes.skills.total, 7);
-    assert.equal(statusRes.skills.verified, 7);
+    assert.equal(statusRes.skills.total, 8);
+    assert.equal(statusRes.skills.verified, 8);
     assert.equal(statusRes.skills.allVerified, true);
 
     const skillsRes = await (await fetch(`${baseUrl}/api/skills`)).json();

@@ -965,6 +965,26 @@ export function createGatewayServer(options = {}) {
           }
         }
 
+        // Wave 2 · Pack 7 Extended: Auto-persist PDF archive returned by browser_export_page_pdf
+        if (toolName === 'browser_export_page_pdf' && result.ok && result.result?.pdfBase64) {
+          try {
+            const savedExport = orchestrator.savePdfExport({
+              title: params.title || result.result.title || 'Harley Page Archive',
+              pdfBase64: result.result.pdfBase64,
+              url: result.result.url || '',
+            });
+            result.savedExport = savedExport;
+            result.result = {
+              ...result.result,
+              pdfBase64: undefined,
+              savedExport,
+              downloadUrl: savedExport.downloadUrl,
+            };
+          } catch (err) {
+            result.exportSaveError = err.message;
+          }
+        }
+
         return sendJson(res, 200, result, req);
       }
 

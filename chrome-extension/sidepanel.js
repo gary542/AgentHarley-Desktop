@@ -133,6 +133,8 @@ document.getElementById("spBtnHighlight").addEventListener("click", () =>
     clearExisting: true,
   })
 );
+document.getElementById("spBtnA11yAudit")?.addEventListener("click", () => runDirectBridgeTool("browser_inspect_a11y_audit"));
+document.getElementById("spBtnExportPdf")?.addEventListener("click", () => runDirectBridgeTool("browser_export_page_pdf", { title: activeTab?.title || "Page Archive" }));
 document.getElementById("spRefreshPlaybooks").addEventListener("click", loadPlaybooks);
 
 recordBtn.addEventListener("click", async () => {

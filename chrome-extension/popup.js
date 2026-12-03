@@ -47,8 +47,10 @@ const PACK_TOOL_COUNTS = {
   domAction: 6,
   researchClipper: 3,
   researchIntelligence: 5,
-  formCopilot: 2,
+  formCopilot: 4,
   macroRecorder: 2,
+  workspaceOrchestrator: 6,
+  devtoolsInspector: 4,
 };
 
 let currentState = null;

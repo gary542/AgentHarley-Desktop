@@ -38,6 +38,21 @@ export const BROWSER_TOOLS = new Set([
   // Wave 1 · Pack 8 (Macro Recorder)
   'browser_record_start',
   'browser_record_stop',
+  // Wave 2 · Pack 5 (Workspace Orchestrator)
+  'browser_group_tabs',
+  'browser_dedupe_tabs',
+  'browser_save_workspace',
+  'browser_restore_workspace',
+  'browser_search_bookmarks',
+  'browser_search_history',
+  // Wave 2 · Pack 7 Extended (PDF & Downloads)
+  'browser_export_page_pdf',
+  'browser_list_downloads',
+  // Wave 2 · Pack 9 (DevTools Inspector)
+  'browser_capture_console',
+  'browser_capture_network',
+  'browser_inspect_a11y_audit',
+  'browser_fullpage_screenshot',
 ]);
 
 function escapeCsvCell(value) {
@@ -405,6 +420,66 @@ export class AgentOrchestrator extends EventEmitter {
       });
     }
 
+    return record;
+  }
+
+  /**
+   * Persist a base64 PDF archive captured by `browser_export_page_pdf` into `.harley-data/exports/`.
+   */
+  savePdfExport({ title = 'Harley Page Archive', pdfBase64 = '', url = '' } = {}, ctx = {}) {
+    if (!pdfBase64 || typeof pdfBase64 !== 'string') {
+      throw new Error('pdfBase64 payload is required to persist PDF export');
+    }
+    fs.mkdirSync(this.exportsDir, { recursive: true });
+    const id = makeId('exp');
+    const createdAt = new Date().toISOString();
+    const safeTitle = String(title || 'Harley Page Archive').trim().slice(0, 120);
+    const slug = safeTitle
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 48) || 'page-archive';
+    const filename = `${slug}-${id}.pdf`;
+    const filePath = path.join(this.exportsDir, filename);
+    const cleanB64 = pdfBase64.replace(/^data:application\/pdf;base64,/i, '');
+    const buf = Buffer.from(cleanB64, 'base64');
+    fs.writeFileSync(filePath, buf);
+
+    const record = {
+      id,
+      title: safeTitle,
+      format: 'pdf',
+      ext: 'pdf',
+      filename,
+      filePath,
+      mimeType: 'application/pdf',
+      bytes: buf.length,
+      rowCount: 0,
+      sources: url ? [url] : [],
+      taskId: ctx.taskId || null,
+      sessionId: ctx.sessionId || null,
+      downloadUrl: `/api/exports/${id}/download`,
+      preview: `PDF Archive (${Math.max(1, Math.round(buf.length / 1024))} KB) from ${url || 'active tab'}`,
+      createdAt,
+    };
+
+    this.exports.set(id, record);
+    if (this.storage && typeof this.storage.saveExport === 'function') {
+      try {
+        this.storage.saveExport(record);
+      } catch {
+        // non-fatal
+      }
+    }
+    if (this.bridgeHub) {
+      this.bridgeHub.broadcastToDesktop({
+        type: 'export.created',
+        export: record,
+        taskId: ctx.taskId || null,
+        sessionId: ctx.sessionId || null,
+        timestamp: createdAt,
+      });
+    }
     return record;
   }
 
@@ -1322,6 +1397,29 @@ export class AgentOrchestrator extends EventEmitter {
           if (res.result && typeof res.result === 'object') {
             res.result.playbookSaveError = err.message;
           }
+        }
+      }
+
+      // Wave 2 · Pack 7 Extended: Auto-persist PDF archive returned by browser_export_page_pdf
+      if (toolName === 'browser_export_page_pdf' && res.ok && res.result?.pdfBase64) {
+        try {
+          const savedExport = this.savePdfExport(
+            {
+              title: args?.title || res.result.title || 'Harley Page Archive',
+              pdfBase64: res.result.pdfBase64,
+              url: res.result.url || ctx.targetUrl || '',
+            },
+            { taskId: ctx.taskId, sessionId: ctx.sessionId }
+          );
+          res.savedExport = savedExport;
+          res.result = {
+            ...res.result,
+            pdfBase64: undefined,
+            savedExport,
+            downloadUrl: savedExport.downloadUrl,
+          };
+        } catch (err) {
+          res.exportSaveError = err.message;
         }
       }
 

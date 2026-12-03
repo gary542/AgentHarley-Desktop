@@ -54,9 +54,9 @@
         <div class="brand-copy">
           <div class="brand-title-row">
             <h1 class="brand-title">HARLEY</h1>
-            <span class="version-pill" aria-label="Version 2.1">v2.1</span>
+            <span class="version-pill" aria-label="Version 2.2">v2.2</span>
           </div>
-          <p class="brand-sub">v2.1 · 7 Packs · 26 Tools · Side Panel</p>
+          <p class="brand-sub">v2.2 · 9 Packs · 38 Tools · Side Panel</p>
         </div>
       </div>
 
@@ -123,7 +123,7 @@
         <span class="card-title">Modular Tool Packs</span>
         <div style="display:flex;align-items:center;gap:8px;">
           <button id="openSidePanelBtn" class="text-btn" type="button" title="Open Harley Co-Pilot in Chrome Side Panel">Side Panel</button>
-          <span id="enabledToolsCount" class="muted-meta">26 tools active</span>
+          <span id="enabledToolsCount" class="muted-meta">38 tools active</span>
         </div>
       </div>
 
@@ -185,13 +185,13 @@
 
         <label class="pack-tile" data-pack="formCopilot">
           <div class="pack-top">
-            <span class="pack-name">Form Copilot</span>
+            <span class="pack-name">Form &amp; PDF</span>
             <span class="switch switch-sm">
               <input type="checkbox" data-pack-toggle="formCopilot" checked />
               <span class="slider"></span>
             </span>
           </div>
-          <span class="pack-tools" title="map_form_fields · fill_form_batch">map fields · batch fill (safe)</span>
+          <span class="pack-tools" title="map_form_fields · fill_form_batch · export_pdf · downloads">map · batch · PDF · downloads</span>
         </label>
 
         <label class="pack-tile" data-pack="macroRecorder">
@@ -203,6 +203,28 @@
             </span>
           </div>
           <span class="pack-tools" title="record_start · record_stop -> Playbook">record -> save Playbook</span>
+        </label>
+
+        <label class="pack-tile" data-pack="workspaceOrchestrator">
+          <div class="pack-top">
+            <span class="pack-name">Workspaces</span>
+            <span class="switch switch-sm">
+              <input type="checkbox" data-pack-toggle="workspaceOrchestrator" checked />
+              <span class="slider"></span>
+            </span>
+          </div>
+          <span class="pack-tools" title="group_tabs · dedupe · save/restore · bookmarks · history">groups · dedupe · recall</span>
+        </label>
+
+        <label class="pack-tile" data-pack="devtoolsInspector">
+          <div class="pack-top">
+            <span class="pack-name">DevTools CDP</span>
+            <span class="switch switch-sm">
+              <input type="checkbox" data-pack-toggle="devtoolsInspector" checked />
+              <span class="slider"></span>
+            </span>
+          </div>
+          <span class="pack-tools" title="console · network · a11y audit · fullpage shot">console · net · a11y · fullshot</span>
         </label>
       </div>
     </section>

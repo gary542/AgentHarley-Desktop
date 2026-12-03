@@ -59,8 +59,8 @@ describe('Harley Core Gateway Integration Suite', () => {
     assert.equal(status.memoryLoaded, true);
     assert.equal(typeof status.playbookCount, 'number');
     assert.equal(typeof status.exportsCount, 'number');
-    assert.equal(status.skills.total, 7);
-    assert.equal(status.skills.verified, 7);
+    assert.equal(status.skills.total, 8);
+    assert.equal(status.skills.verified, 8);
     assert.equal(status.skills.allVerified, true);
     assert.ok(status.firewall.auditIntegrity.valid);
     assert.ok(status.models.totalModels > 10);
@@ -70,13 +70,13 @@ describe('Harley Core Gateway Integration Suite', () => {
     const listRes = await fetch(`${baseUrl}/api/skills`);
     const list = await listRes.json();
     assert.equal(list.ok, true);
-    assert.equal(list.skills.length, 7);
+    assert.equal(list.skills.length, 8);
     assert.ok(list.skills.every((s) => s.verified === true && s.tampered === false));
 
     const verifyRes = await fetch(`${baseUrl}/api/skills/verify`, { method: 'POST' });
     const verify = await verifyRes.json();
     assert.equal(verify.allVerified, true);
-    assert.equal(verify.verifiedCount, 7);
+    assert.equal(verify.verifiedCount, 8);
 
     const toggleOffRes = await fetch(`${baseUrl}/api/skills/research-extractor/toggle`, {
       method: 'POST',

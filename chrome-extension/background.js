@@ -16,7 +16,7 @@
  *  - Loopback-only plaintext WebSocket enforcement (non-loopback requires wss://).
  */
 
-const EXTENSION_VERSION = "2.1.0";
+const EXTENSION_VERSION = "2.2.0";
 const DEFAULT_BRIDGE_URL = "ws://127.0.0.1:4789/ws/bridge";
 
 const ALARM_KEEPALIVE = "harley-ws-keepalive";
@@ -470,6 +470,20 @@ const TOOL_PACKS = {
         description: "Atomically fill multiple non-sensitive fields (blocks passwords/cards and never auto-submits).",
         inputSchema: { type: "object", properties: { tabId: { type: "integer" }, fields: { type: "array" } }, required: ["fields"] },
       },
+      {
+        name: "browser_export_page_pdf",
+        pack: "formCopilot",
+        riskLevel: "low",
+        description: "Capture a clean PDF archive of an authorized tab via CDP Page.printToPDF (blocked on sensitive portals).",
+        inputSchema: { type: "object", properties: { tabId: { type: "integer" }, title: { type: "string" }, landscape: { type: "boolean" }, printBackground: { type: "boolean" } } },
+      },
+      {
+        name: "browser_list_downloads",
+        pack: "formCopilot",
+        riskLevel: "low",
+        description: "List recent Chrome downloads metadata only (filename, MIME, size, state).",
+        inputSchema: { type: "object", properties: { query: { type: "string" }, limit: { type: "integer" } } },
+      },
     ],
   },
   macroRecorder: {
@@ -490,6 +504,90 @@ const TOOL_PACKS = {
         riskLevel: "low",
         description: "Stop recording and return semantic Playbook steps (optionally saving as a Playbook).",
         inputSchema: { type: "object", properties: { tabId: { type: "integer" }, saveAsPlaybook: { type: "boolean" }, playbookName: { type: "string" }, description: { type: "string" } } },
+      },
+    ],
+  },
+  workspaceOrchestrator: {
+    id: "workspaceOrchestrator",
+    label: "Workspace & Tabs Orchestrator Pack",
+    description: "Group authorized tabs, dedupe stale tabs, save/restore named workspaces, and search bookmarks/history safely.",
+    tools: [
+      {
+        name: "browser_group_tabs",
+        pack: "workspaceOrchestrator",
+        riskLevel: "low",
+        description: "Group authorized tabs into a color-coded Chrome Tab Group (scoped strictly to allowedTabIds).",
+        inputSchema: { type: "object", properties: { title: { type: "string" }, color: { type: "string" }, tabIds: { type: "array" }, collapsed: { type: "boolean" } }, required: ["title"] },
+      },
+      {
+        name: "browser_dedupe_tabs",
+        pack: "workspaceOrchestrator",
+        riskLevel: "low",
+        description: "Detect duplicate authorized tabs and optionally close them (dryRun defaults to true).",
+        inputSchema: { type: "object", properties: { dryRun: { type: "boolean" }, ignoreHash: { type: "boolean" } } },
+      },
+      {
+        name: "browser_save_workspace",
+        pack: "workspaceOrchestrator",
+        riskLevel: "low",
+        description: "Save authorized non-sensitive tabs as a named workspace (excludes sensitive domains).",
+        inputSchema: { type: "object", properties: { name: { type: "string" }, saveToBookmarks: { type: "boolean" } }, required: ["name"] },
+      },
+      {
+        name: "browser_restore_workspace",
+        pack: "workspaceOrchestrator",
+        riskLevel: "low",
+        description: "Restore a named workspace into safe auto-scoped tabs (or list saved workspaces).",
+        inputSchema: { type: "object", properties: { name: { type: "string" }, listOnly: { type: "boolean" }, groupTabs: { type: "boolean" } } },
+      },
+      {
+        name: "browser_search_bookmarks",
+        pack: "workspaceOrchestrator",
+        riskLevel: "low",
+        description: "Search Chrome bookmarks while stripping URL tokens and filtering sensitive portals.",
+        inputSchema: { type: "object", properties: { query: { type: "string" }, limit: { type: "integer" } }, required: ["query"] },
+      },
+      {
+        name: "browser_search_history",
+        pack: "workspaceOrchestrator",
+        riskLevel: "low",
+        description: "Search recent Chrome history while stripping URL tokens and filtering sensitive portals.",
+        inputSchema: { type: "object", properties: { query: { type: "string" }, daysBack: { type: "integer" }, limit: { type: "integer" } }, required: ["query"] },
+      },
+    ],
+  },
+  devtoolsInspector: {
+    id: "devtoolsInspector",
+    label: "DevTools Inspector Pack",
+    description: "Read-only console errors, scrubbed network failures, A11y & Core Web Vitals audits, and full-page CDP screenshots.",
+    tools: [
+      {
+        name: "browser_capture_console",
+        pack: "devtoolsInspector",
+        riskLevel: "low",
+        description: "Capture recent console errors/warnings and uncaught exceptions (DLP-scrubbed).",
+        inputSchema: { type: "object", properties: { tabId: { type: "integer" }, levels: { type: "array" }, limit: { type: "integer" } } },
+      },
+      {
+        name: "browser_capture_network",
+        pack: "devtoolsInspector",
+        riskLevel: "low",
+        description: "Capture failing XHR/Fetch requests (strictly strips Authorization/Cookie/API keys).",
+        inputSchema: { type: "object", properties: { tabId: { type: "integer" }, onlyErrors: { type: "boolean" }, limit: { type: "integer" } } },
+      },
+      {
+        name: "browser_inspect_a11y_audit",
+        pack: "devtoolsInspector",
+        riskLevel: "low",
+        description: "Run read-only accessibility & Core Web Vitals audit on an authorized tab.",
+        inputSchema: { type: "object", properties: { tabId: { type: "integer" } } },
+      },
+      {
+        name: "browser_fullpage_screenshot",
+        pack: "devtoolsInspector",
+        riskLevel: "low",
+        description: "Capture a full-scroll page screenshot via CDP (blocked on sensitive portals).",
+        inputSchema: { type: "object", properties: { tabId: { type: "integer" }, format: { type: "string" }, quality: { type: "integer" } } },
       },
     ],
   },
@@ -520,6 +618,8 @@ const DEFAULT_STATE = {
     researchIntelligence: true,
     formCopilot: true,
     macroRecorder: true,
+    workspaceOrchestrator: true,
+    devtoolsInspector: true,
   },
   connectionState: {
     status: "disconnected", // disconnected | connecting | connected | reconnecting | paused | auth_error
@@ -1317,6 +1417,7 @@ async function ensureContentScriptInjected(tabId) {
         "packs/research-intelligence.js",
         "packs/form-copilot.js",
         "packs/macro-recorder.js",
+        "packs/devtools-inspector.js",
         "content.js",
       ],
     });
@@ -1626,6 +1727,246 @@ async function dispatchToolExecution(rpcId, toolName, params = {}) {
       return;
     }
 
+    // -----------------------------------------------------------------------
+    // Wave 2 · Pack 5 (Workspace Orchestrator) & Pack 7 (Downloads) — Browser-level tools
+    // -----------------------------------------------------------------------
+    const sanitizeUrlForSearch = (rawUrl) => {
+      try {
+        const u = new URL(rawUrl);
+        u.username = "";
+        u.password = "";
+        const sensitiveRx = /^(?:token|access_token|id_token|refresh_token|auth|key|apikey|api_key|secret|code|session|sig|password|jwt)$/i;
+        for (const k of Array.from(u.searchParams.keys())) {
+          if (sensitiveRx.test(k)) u.searchParams.set(k, "[REDACTED]");
+        }
+        return u.toString();
+      } catch {
+        return String(rawUrl || "");
+      }
+    };
+
+    if (toolName === "browser_group_tabs") {
+      if (!chrome.tabGroups || typeof chrome.tabs.group !== "function") {
+        sendRpcError(rpcId, RPC_ERRORS.INTERNAL_ERROR, "Optional 'tabGroups' permission not granted.");
+        return;
+      }
+      const requestedIds = Array.isArray(params.tabIds) && params.tabIds.length > 0
+        ? params.tabIds.map(Number).filter((id) => allowedTabIds.has(id))
+        : Array.from(allowedTabIds);
+      if (requestedIds.length === 0) {
+        sendRpcError(rpcId, RPC_ERRORS.TAB_NOT_ALLOWED, "No user-authorized tabs available to group.");
+        return;
+      }
+      const groupId = await chrome.tabs.group({ tabIds: requestedIds });
+      const validColors = new Set(["grey", "blue", "red", "yellow", "green", "pink", "purple", "cyan", "orange"]);
+      const color = validColors.has(String(params.color || "").toLowerCase()) ? String(params.color).toLowerCase() : "orange";
+      const title = String(params.title || "Harley Research").slice(0, 60);
+      await chrome.tabGroups.update(groupId, { title, color, collapsed: Boolean(params.collapsed) });
+      const result = { groupId, title, color, collapsed: Boolean(params.collapsed), tabIds: requestedIds, summary: `Grouped ${requestedIds.length} authorized tab(s) into "${title}" (${color})` };
+      await appendExecutionLog({ tool: toolName, pack: packKey, status: "ok", durationMs: Date.now() - startedAt, summary: result.summary });
+      sendRpcResult(rpcId, result);
+      return;
+    }
+
+    if (toolName === "browser_dedupe_tabs") {
+      const dryRun = params.dryRun !== false;
+      const ignoreHash = params.ignoreHash !== false;
+      const allTabs = await chrome.tabs.query({});
+      const allowedTabs = allTabs.filter((t) => allowedTabIds.has(t.id) && t.url);
+      const seen = new Map();
+      const duplicates = [];
+      for (const t of allowedTabs) {
+        let key = t.url;
+        if (ignoreHash) {
+          try { const u = new URL(t.url); u.hash = ""; key = u.toString(); } catch {}
+        }
+        if (seen.has(key)) {
+          duplicates.push({ tabId: t.id, title: t.title || "", url: sanitizeUrlForSearch(t.url), keptTabId: seen.get(key) });
+        } else {
+          seen.set(key, t.id);
+        }
+      }
+      let closedIds = [];
+      if (!dryRun && duplicates.length > 0) {
+        closedIds = duplicates.map((d) => d.tabId);
+        await chrome.tabs.remove(closedIds);
+        for (const id of closedIds) { allowedTabIds.delete(id); sensitiveApprovedTabIds.delete(id); }
+        await persistState(["allowedTabIds", "sensitiveApprovedTabIds"]);
+        await broadcastBridgeStatus("tabs_deduped");
+      }
+      const result = {
+        dryRun,
+        duplicateCount: duplicates.length,
+        duplicates,
+        closedTabIds: closedIds,
+        summary: dryRun
+          ? `Found ${duplicates.length} duplicate authorized tab(s) (dry-run preview)`
+          : `Closed ${closedIds.length} duplicate authorized tab(s)`,
+      };
+      await appendExecutionLog({ tool: toolName, pack: packKey, status: "ok", durationMs: Date.now() - startedAt, summary: result.summary });
+      sendRpcResult(rpcId, result);
+      return;
+    }
+
+    if (toolName === "browser_save_workspace") {
+      const name = String(params.name || "").trim().slice(0, 80);
+      if (!name) {
+        sendRpcError(rpcId, RPC_ERRORS.INVALID_PARAMS, "Workspace name is required.");
+        return;
+      }
+      const allTabs = await chrome.tabs.query({});
+      const safeTabs = [];
+      let excludedSensitive = 0;
+      for (const t of allTabs) {
+        if (!allowedTabIds.has(t.id) || !t.url) continue;
+        const sec = classifyUrlSecurity(t.url);
+        if (sec.level !== "safe") { excludedSensitive += 1; continue; }
+        safeTabs.push({ title: t.title || "", url: sanitizeUrlForSearch(t.url) });
+      }
+      const stored = await chrome.storage.local.get(["harley_workspaces"]);
+      const workspaces = (stored.harley_workspaces && typeof stored.harley_workspaces === "object") ? stored.harley_workspaces : {};
+      workspaces[name] = { name, savedAt: new Date().toISOString(), tabs: safeTabs };
+      await chrome.storage.local.set({ harley_workspaces: workspaces });
+
+      let bookmarkFolderId = null;
+      if (params.saveToBookmarks === true && chrome.bookmarks) {
+        try {
+          const folder = await chrome.bookmarks.create({ title: `Harley Workspace · ${name}` });
+          bookmarkFolderId = folder.id;
+          for (const t of safeTabs) {
+            await chrome.bookmarks.create({ parentId: folder.id, title: t.title || t.url, url: t.url });
+          }
+        } catch { /* bookmarks optional permission not granted */ }
+      }
+      const result = {
+        saved: true,
+        name,
+        tabCount: safeTabs.length,
+        excludedSensitiveCount: excludedSensitive,
+        bookmarkFolderId,
+        tabs: safeTabs,
+        summary: `Saved workspace "${name}" (${safeTabs.length} safe tab(s), ${excludedSensitive} sensitive excluded)`,
+      };
+      await appendExecutionLog({ tool: toolName, pack: packKey, status: "ok", durationMs: Date.now() - startedAt, summary: result.summary });
+      sendRpcResult(rpcId, result);
+      return;
+    }
+
+    if (toolName === "browser_restore_workspace") {
+      const stored = await chrome.storage.local.get(["harley_workspaces"]);
+      const workspaces = (stored.harley_workspaces && typeof stored.harley_workspaces === "object") ? stored.harley_workspaces : {};
+      if (params.listOnly === true || !params.name) {
+        const list = Object.values(workspaces).map((w) => ({ name: w.name, tabCount: w.tabs?.length || 0, savedAt: w.savedAt }));
+        sendRpcResult(rpcId, { workspaces: list, count: list.length, summary: `Found ${list.length} saved workspace(s)` });
+        return;
+      }
+      const wsEntry = workspaces[String(params.name).trim()];
+      if (!wsEntry) {
+        sendRpcError(rpcId, RPC_ERRORS.INVALID_PARAMS, `Workspace "${params.name}" not found.`);
+        return;
+      }
+      const openedIds = [];
+      for (const item of (wsEntry.tabs || []).slice(0, 15)) {
+        const sec = classifyUrlSecurity(item.url);
+        if (sec.level !== "safe") continue;
+        const created = await chrome.tabs.create({ url: item.url, active: false });
+        if (created?.id) {
+          allowedTabIds.add(created.id);
+          openedIds.push(created.id);
+        }
+      }
+      await persistState(["allowedTabIds"]);
+      await broadcastBridgeStatus("workspace_restored");
+      let groupId = null;
+      if (params.groupTabs !== false && openedIds.length > 0 && chrome.tabGroups && typeof chrome.tabs.group === "function") {
+        try {
+          groupId = await chrome.tabs.group({ tabIds: openedIds });
+          await chrome.tabGroups.update(groupId, { title: wsEntry.name, color: "orange" });
+        } catch { /* optional tabGroups not granted */ }
+      }
+      const result = { restored: true, name: wsEntry.name, openedCount: openedIds.length, tabIds: openedIds, groupId, summary: `Restored workspace "${wsEntry.name}" (${openedIds.length} authorized tab(s))` };
+      await appendExecutionLog({ tool: toolName, pack: packKey, status: "ok", durationMs: Date.now() - startedAt, summary: result.summary });
+      sendRpcResult(rpcId, result);
+      return;
+    }
+
+    if (toolName === "browser_search_bookmarks") {
+      if (!chrome.bookmarks) {
+        sendRpcError(rpcId, RPC_ERRORS.INTERNAL_ERROR, "Optional 'bookmarks' permission not granted.");
+        return;
+      }
+      const query = String(params.query || "").trim();
+      const limit = Math.min(50, Math.max(1, Number(params.limit) || 20));
+      const nodes = await chrome.bookmarks.search(query);
+      const items = [];
+      let filteredSensitive = 0;
+      for (const n of nodes) {
+        if (!n.url) continue;
+        if (classifyUrlSecurity(n.url).level !== "safe") { filteredSensitive += 1; continue; }
+        items.push({ id: n.id, title: n.title || "", url: sanitizeUrlForSearch(n.url), dateAdded: n.dateAdded || null });
+        if (items.length >= limit) break;
+      }
+      const result = { query, count: items.length, filteredSensitive, items, summary: `Found ${items.length} safe bookmark(s) matching "${query}"` };
+      await appendExecutionLog({ tool: toolName, pack: packKey, status: "ok", durationMs: Date.now() - startedAt, summary: result.summary });
+      sendRpcResult(rpcId, result);
+      return;
+    }
+
+    if (toolName === "browser_search_history") {
+      if (!chrome.history) {
+        sendRpcError(rpcId, RPC_ERRORS.INTERNAL_ERROR, "Optional 'history' permission not granted.");
+        return;
+      }
+      const query = String(params.query || "").trim();
+      const daysBack = Math.min(90, Math.max(1, Number(params.daysBack) || 7));
+      const limit = Math.min(50, Math.max(1, Number(params.limit) || 20));
+      const startTime = Date.now() - daysBack * 24 * 60 * 60 * 1000;
+      const rawItems = await chrome.history.search({ text: query, startTime, maxResults: limit * 2 });
+      const items = [];
+      let filteredSensitive = 0;
+      for (const h of rawItems) {
+        if (!h.url) continue;
+        if (classifyUrlSecurity(h.url).level !== "safe") { filteredSensitive += 1; continue; }
+        items.push({
+          title: h.title || "",
+          url: sanitizeUrlForSearch(h.url),
+          visitCount: h.visitCount || 1,
+          lastVisitTime: h.lastVisitTime ? new Date(h.lastVisitTime).toISOString() : null,
+        });
+        if (items.length >= limit) break;
+      }
+      const result = { query, daysBack, count: items.length, filteredSensitive, items, summary: `Found ${items.length} safe history entry/entries matching "${query}"` };
+      await appendExecutionLog({ tool: toolName, pack: packKey, status: "ok", durationMs: Date.now() - startedAt, summary: result.summary });
+      sendRpcResult(rpcId, result);
+      return;
+    }
+
+    if (toolName === "browser_list_downloads") {
+      if (!chrome.downloads) {
+        sendRpcError(rpcId, RPC_ERRORS.INTERNAL_ERROR, "Optional 'downloads' permission not granted.");
+        return;
+      }
+      const limit = Math.min(50, Math.max(1, Number(params.limit) || 15));
+      const queryOpts = { limit, orderBy: ["-startTime"] };
+      if (typeof params.query === "string" && params.query.trim()) {
+        queryOpts.query = [params.query.trim()];
+      }
+      const rawDownloads = await chrome.downloads.search(queryOpts);
+      const items = rawDownloads.map((d) => ({
+        id: d.id,
+        filename: String(d.filename || "").split(/[\\/]/).pop() || "unknown",
+        mime: d.mime || "application/octet-stream",
+        state: d.state || "complete",
+        fileSize: d.fileSize || d.totalBytes || 0,
+        startTime: d.startTime || null,
+        url: sanitizeUrlForSearch(d.finalUrl || d.url || ""),
+      }));
+      const result = { count: items.length, metadataOnly: true, downloads: items, summary: `Listed ${items.length} recent Chrome download(s) (metadata only)` };
+      await appendExecutionLog({ tool: toolName, pack: packKey, status: "ok", durationMs: Date.now() - startedAt, summary: result.summary });
+      sendRpcResult(rpcId, result);
+      return;
+    }
+
     // All remaining tools operate on a single authorized tab
     const resolved = await resolveTargetTab(params.tabId);
     if (!resolved.ok) {
@@ -1789,7 +2130,85 @@ async function dispatchToolExecution(rpcId, toolName, params = {}) {
       return;
     }
 
-    // Content-script-backed tools (11 content-scoped tools)
+    // Helper for optional CDP commands (debugger permission) with guaranteed detach
+    const runCdpCommand = async (targetTabId, cdpMethod, cdpParams = {}) => {
+      if (!chrome.debugger) {
+        throw Object.assign(new Error("Optional 'debugger' permission not granted."), { rpcCode: RPC_ERRORS.INTERNAL_ERROR });
+      }
+      const target = { tabId: targetTabId };
+      await chrome.debugger.attach(target, "1.3");
+      try {
+        return await chrome.debugger.sendCommand(target, cdpMethod, cdpParams);
+      } finally {
+        await chrome.debugger.detach(target).catch(() => {});
+      }
+    };
+
+    if (toolName === "browser_export_page_pdf") {
+      const sec = classifyUrlSecurity(tab.url || "");
+      if (sec.level !== "safe") {
+        sendRpcError(rpcId, RPC_ERRORS.FIREWALL_BLOCKED, `Refusing PDF export on protected/sensitive page: ${sec.reason}`);
+        return;
+      }
+      const pdfRes = await runCdpCommand(tab.id, "Page.printToPDF", {
+        landscape: Boolean(params.landscape),
+        printBackground: params.printBackground !== false,
+        preferCSSPageSize: true,
+      });
+      const pdfBase64 = pdfRes?.data || "";
+      const result = {
+        tabId: tab.id,
+        url: tab.url || "",
+        title: String(params.title || tab.title || "Harley Page Archive").slice(0, 120),
+        mimeType: "application/pdf",
+        pdfBase64,
+        bytesApprox: Math.round((pdfBase64.length * 3) / 4),
+        summary: `Exported PDF archive (${Math.round(((pdfBase64.length * 3) / 4) / 1024)} KB) from "${tab.title || tab.url}"`,
+      };
+      await appendExecutionLog({ tool: toolName, pack: packKey, tabId: tab.id, url: tab.url || "", status: "ok", durationMs: Date.now() - startedAt, summary: result.summary });
+      sendRpcResult(rpcId, result);
+      return;
+    }
+
+    if (toolName === "browser_fullpage_screenshot") {
+      const sec = classifyUrlSecurity(tab.url || "");
+      if (sec.level !== "safe") {
+        sendRpcError(rpcId, RPC_ERRORS.FIREWALL_BLOCKED, `Refusing full-page capture on protected/sensitive page: ${sec.reason}`);
+        return;
+      }
+      const format = params.format === "jpeg" ? "jpeg" : "png";
+      const quality = Math.min(100, Math.max(10, Number(params.quality) || 85));
+      let dataUrl = "";
+      let captureMode = "cdp_fullpage";
+      try {
+        const shot = await runCdpCommand(tab.id, "Page.captureScreenshot", {
+          format,
+          ...(format === "jpeg" ? { quality } : {}),
+          captureBeyondViewport: true,
+          fromSurface: true,
+        });
+        dataUrl = `data:image/${format};base64,${shot?.data || ""}`;
+      } catch {
+        captureMode = "viewport_fallback";
+        if (!tab.active) await chrome.tabs.update(tab.id, { active: true });
+        dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, format === "jpeg" ? { format: "jpeg", quality } : { format: "png" });
+      }
+      const result = {
+        tabId: tab.id,
+        url: tab.url || "",
+        title: tab.title || "",
+        format,
+        captureMode,
+        dataUrl,
+        bytesApprox: Math.round((dataUrl.length * 3) / 4),
+        summary: `Captured ${captureMode} ${format.toUpperCase()} (${Math.round(((dataUrl.length * 3) / 4) / 1024)} KB)`,
+      };
+      await appendExecutionLog({ tool: toolName, pack: packKey, tabId: tab.id, url: tab.url || "", status: "ok", durationMs: Date.now() - startedAt, summary: result.summary });
+      sendRpcResult(rpcId, result);
+      return;
+    }
+
+    // Content-script-backed tools (23 content-scoped tools)
     const contentActionMap = {
       browser_a11y_snapshot: { action: "a11y_snapshot", label: "Scanning A11y Tree" },
       browser_wait_for: { action: "wait_for", label: "Waiting For Element" },
@@ -1811,6 +2230,9 @@ async function dispatchToolExecution(rpcId, toolName, params = {}) {
       browser_fill_form_batch: { action: "fill_form_batch", label: "Batch-Filling Form" },
       browser_record_start: { action: "record_start", label: "Recording Macro" },
       browser_record_stop: { action: "record_stop", label: "Saving Macro" },
+      browser_capture_console: { action: "capture_console", label: "Capturing Console" },
+      browser_capture_network: { action: "capture_network", label: "Inspecting Network" },
+      browser_inspect_a11y_audit: { action: "inspect_a11y_audit", label: "Auditing A11y & Vitals" },
     };
 
     const mapped = contentActionMap[toolName];

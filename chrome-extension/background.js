@@ -16,7 +16,7 @@
  *  - Loopback-only plaintext WebSocket enforcement (non-loopback requires wss://).
  */
 
-const EXTENSION_VERSION = "2.2.0";
+const EXTENSION_VERSION = "2.3.0";
 const DEFAULT_BRIDGE_URL = "ws://127.0.0.1:4789/ws/bridge";
 
 const ALARM_KEEPALIVE = "harley-ws-keepalive";
@@ -591,6 +591,48 @@ const TOOL_PACKS = {
       },
     ],
   },
+  siteConnectors: {
+    id: "siteConnectors",
+    label: "Site Connectors Pack",
+    description: "Domain-aware read & draft helpers for GitHub PRs, YouTube/Docs outlines, multi-tab pricing comparisons, and webmail triage.",
+    tools: [
+      {
+        name: "browser_github_extract_pr_context",
+        pack: "siteConnectors",
+        riskLevel: "low",
+        description: "Extract GitHub PR/Issue diffs, review threads, branches, and CI checks (read-only).",
+        inputSchema: { type: "object", properties: { tabId: { type: "integer" }, maxFiles: { type: "integer" }, maxComments: { type: "integer" } } },
+      },
+      {
+        name: "browser_github_draft_review",
+        pack: "siteConnectors",
+        riskLevel: "medium",
+        description: "Draft a GitHub PR/Issue review comment without submitting or merging (Layer 3B HITL on submit).",
+        inputSchema: { type: "object", properties: { tabId: { type: "integer" }, body: { type: "string" }, selector: { type: "string" }, submit: { type: "boolean" } }, required: ["body"] },
+      },
+      {
+        name: "browser_docs_extract_outline",
+        pack: "siteConnectors",
+        riskLevel: "low",
+        description: "Extract structured document outlines (Google Docs, Notion, Wikipedia) or YouTube chapters.",
+        inputSchema: { type: "object", properties: { tabId: { type: "integer" }, maxHeadings: { type: "integer" } } },
+      },
+      {
+        name: "browser_compare_tabs_pricing",
+        pack: "siteConnectors",
+        riskLevel: "low",
+        description: "Extract and merge pricing tiers across multiple authorized open tabs into a comparison matrix.",
+        inputSchema: { type: "object", properties: { tabIds: { type: "array" }, maxTabs: { type: "integer" } } },
+      },
+      {
+        name: "browser_webmail_triage",
+        pack: "siteConnectors",
+        riskLevel: "medium",
+        description: "Summarize visible webmail threads or pre-fill reply drafts without ever sending or deleting.",
+        inputSchema: { type: "object", properties: { tabId: { type: "integer" }, mode: { type: "string" }, draftText: { type: "string" } } },
+      },
+    ],
+  },
 };
 
 const TOOL_TO_PACK = {};
@@ -620,6 +662,7 @@ const DEFAULT_STATE = {
     macroRecorder: true,
     workspaceOrchestrator: true,
     devtoolsInspector: true,
+    siteConnectors: true,
   },
   connectionState: {
     status: "disconnected", // disconnected | connecting | connected | reconnecting | paused | auth_error
@@ -1418,6 +1461,7 @@ async function ensureContentScriptInjected(tabId) {
         "packs/form-copilot.js",
         "packs/macro-recorder.js",
         "packs/devtools-inspector.js",
+        "packs/site-connectors.js",
         "content.js",
       ],
     });
@@ -1967,6 +2011,49 @@ async function dispatchToolExecution(rpcId, toolName, params = {}) {
       return;
     }
 
+    if (toolName === "browser_compare_tabs_pricing") {
+      const maxTabs = Math.min(12, Math.max(1, Number(params.maxTabs) || 8));
+      const requestedIds = Array.isArray(params.tabIds) && params.tabIds.length > 0
+        ? params.tabIds.map(Number).filter((id) => allowedTabIds.has(id))
+        : Array.from(allowedTabIds);
+      const targetIds = requestedIds.slice(0, maxTabs);
+      if (targetIds.length === 0) {
+        sendRpcError(rpcId, RPC_ERRORS.TAB_NOT_ALLOWED, "No user-authorized tabs available to compare pricing.");
+        return;
+      }
+      const rows = [];
+      let scannedTabs = 0;
+      for (const tid of targetIds) {
+        try {
+          const t = await chrome.tabs.get(tid);
+          if (classifyUrlSecurity(t.url || "").level !== "safe") continue;
+          const snap = await sendTabContentAction(tid, "extract_pricing_snapshot", {}, "Scanning Pricing");
+          scannedTabs += 1;
+          for (const tier of snap?.tiers || []) {
+            rows.push({ tabId: tid, ...tier });
+          }
+        } catch { /* skip inaccessible tab */ }
+      }
+      const columns = ["source", "plan", "price", "features", "url"];
+      const mdLines = [
+        "| Source | Plan | Price | Features |",
+        "| --- | --- | --- | --- |",
+        ...rows.map((r) => `| ${String(r.source || "").replace(/\|/g, "\\|")} | ${String(r.plan || "").replace(/\|/g, "\\|")} | ${String(r.price || "").replace(/\|/g, "\\|")} | ${String(r.features || "").replace(/\|/g, "\\|")} |`),
+      ];
+      const result = {
+        connector: "pricing_comparator",
+        scannedTabs,
+        tierCount: rows.length,
+        columns,
+        rows,
+        markdownTable: mdLines.join("\n"),
+        summary: `Compared pricing across ${scannedTabs} authorized tab(s) -> ${rows.length} plan/price tier(s) extracted`,
+      };
+      await appendExecutionLog({ tool: toolName, pack: packKey, status: "ok", durationMs: Date.now() - startedAt, summary: result.summary });
+      sendRpcResult(rpcId, result);
+      return;
+    }
+
     // All remaining tools operate on a single authorized tab
     const resolved = await resolveTargetTab(params.tabId);
     if (!resolved.ok) {
@@ -2233,6 +2320,10 @@ async function dispatchToolExecution(rpcId, toolName, params = {}) {
       browser_capture_console: { action: "capture_console", label: "Capturing Console" },
       browser_capture_network: { action: "capture_network", label: "Inspecting Network" },
       browser_inspect_a11y_audit: { action: "inspect_a11y_audit", label: "Auditing A11y & Vitals" },
+      browser_github_extract_pr_context: { action: "github_extract_pr_context", label: "Reading GitHub PR" },
+      browser_github_draft_review: { action: "github_draft_review", label: "Drafting PR Review" },
+      browser_docs_extract_outline: { action: "docs_extract_outline", label: "Extracting Outline" },
+      browser_webmail_triage: { action: "webmail_triage", label: "Triaging Webmail" },
     };
 
     const mapped = contentActionMap[toolName];

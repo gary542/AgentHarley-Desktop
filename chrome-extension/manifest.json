@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "AgentHarley v2.2 Extension Bridge",
+  "name": "AgentHarley v2.3 Extension Bridge",
   "short_name": "Harley Bridge",
-  "version": "2.2.0",
-  "description": "AgentHarley v2.2 Chrome Extension Bridge — 38 modular tools across 9 packs (Workspace & Tabs, Research Intel, Form & PDF Copilot, Macro Recorder, DevTools Inspector, Side Panel) with 5-layer Firewall protection",
+  "version": "2.3.0",
+  "description": "AgentHarley v2.3 Chrome Extension Bridge — 43 modular tools across 10 packs (Workspaces, Research Intel, Form & PDF Copilot, Macro Recorder, DevTools CDP, Site Connectors & Side Panel) with 5-layer Firewall protection",
   "minimum_chrome_version": "116",
   "side_panel": {
     "default_path": "sidepanel.html"

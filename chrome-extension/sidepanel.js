@@ -135,6 +135,7 @@ document.getElementById("spBtnHighlight").addEventListener("click", () =>
 );
 document.getElementById("spBtnA11yAudit")?.addEventListener("click", () => runDirectBridgeTool("browser_inspect_a11y_audit"));
 document.getElementById("spBtnExportPdf")?.addEventListener("click", () => runDirectBridgeTool("browser_export_page_pdf", { title: activeTab?.title || "Page Archive" }));
+document.getElementById("spBtnComparePricing")?.addEventListener("click", () => runDirectBridgeTool("browser_compare_tabs_pricing", { maxTabs: 8 }));
 document.getElementById("spRefreshPlaybooks").addEventListener("click", loadPlaybooks);
 
 recordBtn.addEventListener("click", async () => {

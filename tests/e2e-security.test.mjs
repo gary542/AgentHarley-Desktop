@@ -313,8 +313,8 @@ describe('Harley E2E Cross-Component Contract & Red-Team Security Suite', () => 
       assert.equal(sRes.status, 200);
       const status = await sRes.json();
       assert.equal(status.ok, true);
-      assert.equal(status.skills.total, 8);
-      assert.equal(status.skills.verified, 8);
+      assert.equal(status.skills.total, 9);
+      assert.equal(status.skills.verified, 9);
       assert.equal(status.skills.allVerified, true);
       assert.equal(status.firewall.policyMode, 'balanced');
       assert.equal(status.firewall.auditIntegrity.valid, true);
@@ -419,12 +419,12 @@ describe('Harley E2E Cross-Component Contract & Red-Team Security Suite', () => 
     it('completes Skills list/verify/toggle and Bridge status/token-rotation roundtrips', async () => {
       const skillsRes = await fetch(`${baseUrl}/api/skills`);
       const skillsData = await skillsRes.json();
-      assert.equal(skillsData.skills.length, 8);
+      assert.equal(skillsData.skills.length, 9);
 
       const verRes = await fetch(`${baseUrl}/api/skills/verify`, { method: 'POST' });
       const verData = await verRes.json();
       assert.equal(verData.allVerified, true);
-      assert.equal(verData.verifiedCount, 8);
+      assert.equal(verData.verifiedCount, 9);
 
       const offRes = await fetch(`${baseUrl}/api/skills/research-extractor/toggle`, {
         method: 'POST',

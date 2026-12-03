@@ -223,8 +223,8 @@ describe('AgentHarley Wave 2 (v2.2) Extension Packs 5, 7 Extended & 9 E2E Suite'
 
   it('registers 8th verified skill workspace-devtools-inspector and >=38 browser tools', async () => {
     const status = await (await fetch(`${baseUrl}/api/status`)).json();
-    assert.equal(status.skills.total, 8);
-    assert.equal(status.skills.verified, 8);
+    assert.equal(status.skills.total, 9);
+    assert.equal(status.skills.verified, 9);
     assert.equal(status.skills.allVerified, true);
 
     const skills = await (await fetch(`${baseUrl}/api/skills`)).json();

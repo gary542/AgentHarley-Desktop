@@ -11,6 +11,7 @@ const TELEMETRY_SCRUB_TOOLS = new Set([
   'browser_search_history',
   'browser_save_workspace',
   'browser_list_downloads',
+  'browser_webmail_triage',
 ]);
 
 const BROWSER_SCOPE_TOOLS = new Set([
@@ -22,6 +23,7 @@ const BROWSER_SCOPE_TOOLS = new Set([
   'browser_search_bookmarks',
   'browser_search_history',
   'browser_list_downloads',
+  'browser_compare_tabs_pricing',
 ]);
 
 function makeId(prefix = 'rpc') {

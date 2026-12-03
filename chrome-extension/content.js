@@ -2042,6 +2042,26 @@
         return window.__HARLEY_PACKS__?.devtoolsInspector
           ? window.__HARLEY_PACKS__.devtoolsInspector.inspectA11yAudit(params)
           : { ok: false, error: "DevTools Inspector pack not loaded." };
+      case "github_extract_pr_context":
+        return window.__HARLEY_PACKS__?.siteConnectors
+          ? window.__HARLEY_PACKS__.siteConnectors.githubExtractPrContext(params)
+          : { ok: false, error: "Site Connectors pack not loaded." };
+      case "github_draft_review":
+        return window.__HARLEY_PACKS__?.siteConnectors
+          ? window.__HARLEY_PACKS__.siteConnectors.githubDraftReview(params)
+          : { ok: false, error: "Site Connectors pack not loaded." };
+      case "docs_extract_outline":
+        return window.__HARLEY_PACKS__?.siteConnectors
+          ? window.__HARLEY_PACKS__.siteConnectors.docsExtractOutline(params)
+          : { ok: false, error: "Site Connectors pack not loaded." };
+      case "extract_pricing_snapshot":
+        return window.__HARLEY_PACKS__?.siteConnectors
+          ? window.__HARLEY_PACKS__.siteConnectors.extractPricingSnapshot(params)
+          : { ok: false, error: "Site Connectors pack not loaded." };
+      case "webmail_triage":
+        return window.__HARLEY_PACKS__?.siteConnectors
+          ? window.__HARLEY_PACKS__.siteConnectors.webmailTriage(params)
+          : { ok: false, error: "Site Connectors pack not loaded." };
       default:
         return { ok: false, error: `Unknown content tool action: ${String(action)}` };
     }

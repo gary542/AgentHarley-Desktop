@@ -155,13 +155,13 @@ describe('AgentHarley v2.0 End-to-End & Cross-Surface Contract Suite', () => {
       assert.equal(status.memoryLoaded, true);
       assert.equal(typeof status.playbookCount, 'number');
       assert.equal(typeof status.exportsCount, 'number');
-      assert.equal(status.skills.total, 8);
-      assert.equal(status.skills.verified, 8);
+      assert.equal(status.skills.total, 9);
+      assert.equal(status.skills.verified, 9);
       assert.equal(status.skills.allVerified, true);
 
       const skillsRes = await fetch(`${baseUrl}/api/skills`);
       const skillsJson = await skillsRes.json();
-      assert.equal(skillsJson.skills.length, 8);
+      assert.equal(skillsJson.skills.length, 9);
       assert.ok(
         skillsJson.skills.some((s) => s.name === 'playbook-automator' && s.verified === true),
         'playbook-automator v2.0 skill must be loaded and SHA-256 verified'

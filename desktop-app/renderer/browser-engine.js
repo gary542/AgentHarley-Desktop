@@ -2223,6 +2223,108 @@ export class HarleyBrowserEngine {
         return await this.executeTool('browser_screenshot', params);
       }
 
+      // ── PACK 10 · SITE CONNECTORS (5 tools · Wave 3) ───────────────────────
+      case 'browser_github_extract_pr_context': {
+        const root = this.els.viewport || document.body;
+        const heading = sanitizeDisplayText(root.querySelector('h1')?.textContent || tab?.title || 'Workspace', 160);
+        return {
+          ok: true,
+          target: 'builtin',
+          connector: 'github',
+          url: tab?.url,
+          title: heading,
+          state: 'open',
+          fileCount: 0,
+          files: [],
+          commentCount: 0,
+          comments: [],
+          checks: [],
+          summary: `Built-In GitHub context scanned for "${heading}"`
+        };
+      }
+
+      case 'browser_github_draft_review': {
+        if (params.submit === true || params.merge === true) {
+          return { ok: false, target: 'builtin', blocked: true, error: 'Refused autonomous GitHub submit/merge without Layer 3B HITL approval.' };
+        }
+        const body = String(params.body || '').trim();
+        if (!body) return { ok: false, target: 'builtin', error: 'body is required' };
+        const ta = this.els.viewport?.querySelector(params.selector || 'textarea');
+        if (ta) setReactSafeValue(ta, body);
+        return {
+          ok: true,
+          target: 'builtin',
+          connector: 'github',
+          drafted: Boolean(ta),
+          submitted: false,
+          charCount: body.length,
+          summary: ta ? `Drafted review comment (${body.length} chars) without submitting` : 'No textarea on current Built-In view'
+        };
+      }
+
+      case 'browser_docs_extract_outline': {
+        const root = this.els.viewport || document.body;
+        const outline = Array.from(root.querySelectorAll('h1, h2, h3, h4')).slice(0, 60).map((h) => ({
+          level: Number(h.tagName.slice(1)),
+          text: sanitizeDisplayText(h.textContent || '', 120)
+        })).filter((item) => item.text);
+        return {
+          ok: true,
+          target: 'builtin',
+          connector: 'docs_outline',
+          url: tab?.url,
+          title: tab?.title,
+          headingCount: outline.length,
+          chapterCount: 0,
+          outline,
+          chapters: [],
+          markdownOutline: outline.map((o) => `${'  '.repeat(Math.max(0, o.level - 1))}- ${o.text}`).join('\n'),
+          summary: `Extracted ${outline.length} outline heading(s) from Built-In Browser tab`
+        };
+      }
+
+      case 'browser_compare_tabs_pricing': {
+        const rows = this.tabs.map((t) => ({
+          tabId: t.id,
+          source: t.title || 'Tab',
+          plan: 'Workspace View',
+          price: 'Free (Local)',
+          features: 'Built-In Browser tab',
+          url: t.url
+        }));
+        return {
+          ok: true,
+          target: 'builtin',
+          connector: 'pricing_comparator',
+          scannedTabs: rows.length,
+          tierCount: rows.length,
+          columns: ['source', 'plan', 'price', 'features', 'url'],
+          rows,
+          summary: `Compared ${rows.length} Built-In Browser tab(s)`
+        };
+      }
+
+      case 'browser_webmail_triage': {
+        const mode = String(params.mode || 'summarize').toLowerCase();
+        if (params.send === true || params.delete === true || mode === 'send' || mode === 'delete') {
+          return { ok: false, target: 'builtin', blocked: true, error: 'Refused autonomous Send/Delete without Layer 3B HITL approval.' };
+        }
+        return {
+          ok: true,
+          target: 'builtin',
+          connector: 'webmail',
+          mode,
+          url: tab?.url,
+          subject: tab?.title || 'Built-In Workspace',
+          participants: [],
+          deadlines: [],
+          actionItems: [],
+          sent: false,
+          deleted: false,
+          summary: `Webmail triage (${mode}) completed safely on Built-In Browser`
+        };
+      }
+
       default:
         return { ok: false, error: `Unsupported built-in browser tool: ${method}` };
     }

@@ -53,6 +53,12 @@ export const BROWSER_TOOLS = new Set([
   'browser_capture_network',
   'browser_inspect_a11y_audit',
   'browser_fullpage_screenshot',
+  // Wave 3 · Pack 10 (Site Connectors)
+  'browser_github_extract_pr_context',
+  'browser_github_draft_review',
+  'browser_docs_extract_outline',
+  'browser_compare_tabs_pricing',
+  'browser_webmail_triage',
 ]);
 
 function escapeCsvCell(value) {

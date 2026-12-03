@@ -833,4 +833,60 @@ describe('v2.0 Smart Two-Tier Autonomy Mutation Gate, Scheduled Playbook Fail-Sa
     assert.equal(histScrub.scrubbed.items.length, 1);
     assert.ok(histScrub.scrubbed.items[0].url.includes('REDACTED'));
   });
+
+  it('enforces Wave 3 (v2.3) Pack 10 Site Connectors rules: autonomous reads/drafts, Layer 3B HITL on GitHub submit/merge & Webmail send/delete', () => {
+    const fw = createFirewall({ policyMode: 'balanced' });
+
+    // Read-only connectors & safe local drafts -> ALLOW
+    for (const call of [
+      { toolName: 'browser_github_extract_pr_context', args: {}, targetUrl: 'https://github.com/org/repo/pull/42' },
+      { toolName: 'browser_github_draft_review', args: { body: 'LGTM, nice refactor!', submit: false }, targetUrl: 'https://github.com/org/repo/pull/42' },
+      { toolName: 'browser_docs_extract_outline', args: {}, targetUrl: 'https://docs.example.com/spec' },
+      { toolName: 'browser_compare_tabs_pricing', args: { maxTabs: 6 }, targetUrl: 'https://pricing.example.com' },
+      { toolName: 'browser_webmail_triage', args: { mode: 'summarize' }, targetUrl: 'https://mail.example.com/inbox' },
+      { toolName: 'browser_webmail_triage', args: { mode: 'draft_reply', draftText: 'Thanks, will review by Friday.' }, targetUrl: 'https://mail.example.com/inbox' },
+    ]) {
+      const res = fw.evaluateAction({ source: 'agent', type: 'tool_call', ...call });
+      assert.equal(res.verdict, VERDICTS.ALLOW, `Expected ALLOW for ${call.toolName}`);
+    }
+
+    // GitHub review submit or merge -> REQUIRE_APPROVAL (Layer 3B HITL)
+    const ghSubmit = fw.evaluateAction({
+      source: 'agent',
+      type: 'tool_call',
+      toolName: 'browser_github_draft_review',
+      args: { body: 'Approved!', submit: true },
+      targetUrl: 'https://github.com/org/repo/pull/42',
+    });
+    assert.equal(ghSubmit.verdict, VERDICTS.REQUIRE_APPROVAL);
+    assert.ok(ghSubmit.approvalId);
+
+    const ghMerge = fw.evaluateAction({
+      source: 'agent',
+      type: 'tool_call',
+      toolName: 'browser_github_draft_review',
+      args: { body: 'Merging now', merge: true },
+      targetUrl: 'https://github.com/org/repo/pull/42',
+    });
+    assert.equal(ghMerge.verdict, VERDICTS.REQUIRE_APPROVAL);
+
+    // Webmail Send or Delete -> REQUIRE_APPROVAL (Layer 3B HITL)
+    const mailSend = fw.evaluateAction({
+      source: 'agent',
+      type: 'tool_call',
+      toolName: 'browser_webmail_triage',
+      args: { mode: 'draft_reply', draftText: 'Sending now', send: true },
+      targetUrl: 'https://mail.example.com/inbox',
+    });
+    assert.equal(mailSend.verdict, VERDICTS.REQUIRE_APPROVAL);
+
+    const mailDel = fw.evaluateAction({
+      source: 'agent',
+      type: 'tool_call',
+      toolName: 'browser_webmail_triage',
+      args: { mode: 'delete', delete: true },
+      targetUrl: 'https://mail.example.com/inbox',
+    });
+    assert.equal(mailDel.verdict, VERDICTS.REQUIRE_APPROVAL);
+  });
 });

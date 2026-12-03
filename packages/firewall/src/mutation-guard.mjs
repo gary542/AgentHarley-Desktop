@@ -62,6 +62,9 @@ export const AUTONOMOUS_READ_TOOLS = Object.freeze([
   'browser_capture_network',
   'browser_inspect_a11y_audit',
   'browser_fullpage_screenshot',
+  'browser_github_extract_pr_context',
+  'browser_docs_extract_outline',
+  'browser_compare_tabs_pricing',
   'browser_wait_for',
   'browser_list_tabs',
   'browser_open_tab',
@@ -78,6 +81,8 @@ export const MUTATION_GUARDED_TOOLS = Object.freeze([
   'browser_press_key',
   'browser_select_option',
   'browser_fill_form_batch',
+  'browser_github_draft_review',
+  'browser_webmail_triage',
 ]);
 
 const MUTATION_KEYWORD_REGEX = new RegExp(
@@ -314,7 +319,36 @@ export function isMutationIntent(toolName, args = null) {
     return { isMutating: false, buttonLabel: fallbackLabel, matchedIntent: null };
   }
 
-  // 5. browser_select_option: autonomous unless explicitly flagged `isStateMutating: true` (handled above)
+  // 5. browser_github_draft_review: safe local draft unless submit/merge/approve is requested
+  if (toolName === 'browser_github_draft_review') {
+    if (safeArgs.submit === true || safeArgs.merge === true || safeArgs.approve === true) {
+      return {
+        isMutating: true,
+        buttonLabel: redactSecrets(
+          safeArgs.buttonLabel || (safeArgs.merge ? 'Merge GitHub Pull Request' : 'Submit GitHub Review / Comment')
+        ).slice(0, 120),
+        matchedIntent: safeArgs.merge ? 'github_merge' : 'github_review_submit',
+      };
+    }
+    return { isMutating: false, buttonLabel: fallbackLabel, matchedIntent: null };
+  }
+
+  // 6. browser_webmail_triage: read-only summarize or local draft only; hard HITL gate on Send or Delete
+  if (toolName === 'browser_webmail_triage') {
+    const mode = String(safeArgs.mode || 'summarize').toLowerCase();
+    if (safeArgs.send === true || safeArgs.delete === true || mode === 'send' || mode === 'delete') {
+      return {
+        isMutating: true,
+        buttonLabel: redactSecrets(
+          safeArgs.buttonLabel || (safeArgs.delete || mode === 'delete' ? 'Delete Email Thread' : 'Send Email Reply')
+        ).slice(0, 120),
+        matchedIntent: safeArgs.delete || mode === 'delete' ? 'webmail_delete' : 'webmail_send',
+      };
+    }
+    return { isMutating: false, buttonLabel: fallbackLabel, matchedIntent: null };
+  }
+
+  // 7. browser_select_option: autonomous unless explicitly flagged `isStateMutating: true` (handled above)
   return { isMutating: false, buttonLabel: fallbackLabel, matchedIntent: null };
 }
 

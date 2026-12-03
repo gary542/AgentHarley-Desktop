@@ -51,6 +51,7 @@ const PACK_TOOL_COUNTS = {
   macroRecorder: 2,
   workspaceOrchestrator: 6,
   devtoolsInspector: 4,
+  siteConnectors: 5,
 };
 
 let currentState = null;

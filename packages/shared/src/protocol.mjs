@@ -73,6 +73,12 @@ export const BRIDGE_METHODS = Object.freeze({
   BROWSER_CAPTURE_NETWORK: 'browser_capture_network',
   BROWSER_INSPECT_A11Y_AUDIT: 'browser_inspect_a11y_audit',
   BROWSER_FULLPAGE_SCREENSHOT: 'browser_fullpage_screenshot',
+  // Wave 3 · Pack 10 (Site Connectors)
+  BROWSER_GITHUB_EXTRACT_PR_CONTEXT: 'browser_github_extract_pr_context',
+  BROWSER_GITHUB_DRAFT_REVIEW: 'browser_github_draft_review',
+  BROWSER_DOCS_EXTRACT_OUTLINE: 'browser_docs_extract_outline',
+  BROWSER_COMPARE_TABS_PRICING: 'browser_compare_tabs_pricing',
+  BROWSER_WEBMAIL_TRIAGE: 'browser_webmail_triage',
   RESEARCH_EXPORT: 'research_export',
 });
 
@@ -116,6 +122,11 @@ export const BROWSER_TOOL_NAMES = Object.freeze([
   BRIDGE_METHODS.BROWSER_CAPTURE_NETWORK,
   BRIDGE_METHODS.BROWSER_INSPECT_A11Y_AUDIT,
   BRIDGE_METHODS.BROWSER_FULLPAGE_SCREENSHOT,
+  BRIDGE_METHODS.BROWSER_GITHUB_EXTRACT_PR_CONTEXT,
+  BRIDGE_METHODS.BROWSER_GITHUB_DRAFT_REVIEW,
+  BRIDGE_METHODS.BROWSER_DOCS_EXTRACT_OUTLINE,
+  BRIDGE_METHODS.BROWSER_COMPARE_TABS_PRICING,
+  BRIDGE_METHODS.BROWSER_WEBMAIL_TRIAGE,
   BRIDGE_METHODS.RESEARCH_EXPORT,
 ]);
 
@@ -474,6 +485,52 @@ export const BROWSER_TOOL_SCHEMAS = Object.freeze({
       tabId: { type: 'number', description: 'Optional target tab ID.' },
       format: { type: 'string', description: 'png | jpeg (default png).' },
       quality: { type: 'number', description: 'JPEG quality 1-100.' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_GITHUB_EXTRACT_PR_CONTEXT]: {
+    description: 'Extract GitHub PR/Issue title, branches, changed files, diff hunks, review threads, and CI check status (read-only, Layer 1B sanitized).',
+    required: [],
+    properties: {
+      tabId: { type: 'number', description: 'Optional target tab ID.' },
+      maxFiles: { type: 'number', description: 'Maximum changed files to include (default 25).' },
+      maxComments: { type: 'number', description: 'Maximum review comments to include (default 30).' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_GITHUB_DRAFT_REVIEW]: {
+    description: 'Draft a GitHub PR/Issue comment or review into the visible comment textarea WITHOUT submitting or merging (Layer 3B HITL required if submit/merge requested).',
+    required: ['body'],
+    properties: {
+      tabId: { type: 'number', description: 'Optional target tab ID.' },
+      body: { type: 'string', description: 'Markdown comment/review body text to draft.' },
+      selector: { type: 'string', description: 'Optional textarea CSS selector override.' },
+      submit: { type: 'boolean', description: 'Never auto-submits without Layer 3B HITL approval (default false).' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_DOCS_EXTRACT_OUTLINE]: {
+    description: 'Extract structured document outlines (Google Docs, Notion, Confluence, MDN, Wikipedia headings/sections) or YouTube chapter timestamps.',
+    required: [],
+    properties: {
+      tabId: { type: 'number', description: 'Optional target tab ID.' },
+      maxHeadings: { type: 'number', description: 'Maximum headings/chapters to include (default 80).' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_COMPARE_TABS_PRICING]: {
+    description: 'Extract structured plans, prices, currencies, and features across multiple authorized open tabs and merge into a unified comparison table.',
+    required: [],
+    properties: {
+      tabIds: { type: 'array', items: { type: 'number' }, description: 'Authorized tab IDs to compare (defaults to all allowed tabs).' },
+      maxTabs: { type: 'number', description: 'Maximum tabs to scan (default 8).' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_WEBMAIL_TRIAGE]: {
+    description: 'Summarize visible webmail threads (participants, deadlines, action items) or pre-fill a reply draft WITHOUT sending or deleting (Layer 3B HITL strictly gates Send/Delete).',
+    required: [],
+    properties: {
+      tabId: { type: 'number', description: 'Optional target tab ID.' },
+      mode: { type: 'string', enum: ['summarize', 'draft_reply'], description: 'Operation mode: summarize | draft_reply (default summarize).' },
+      draftText: { type: 'string', description: 'Reply text to pre-fill when mode is draft_reply.' },
+      send: { type: 'boolean', description: 'Never sends without Layer 3B HITL approval (default false).' },
+      delete: { type: 'boolean', description: 'Never deletes without Layer 3B HITL approval (default false).' },
     },
   },
   [BRIDGE_METHODS.RESEARCH_EXPORT]: {

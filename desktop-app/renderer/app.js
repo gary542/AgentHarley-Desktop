@@ -106,6 +106,11 @@ const DEFAULT_TOOL_PACKS = [
     name: 'DevTools Inspector Pack (4)',
     desc: 'Read-only console errors, auth-header-stripped network failures, A11y & Core Web Vitals audit, and full-page CDP screenshots',
     tools: ['browser_capture_console', 'browser_capture_network', 'browser_inspect_a11y_audit', 'browser_fullpage_screenshot']
+  },
+  {
+    name: 'Site Connectors Pack (5)',
+    desc: 'Domain-aware GitHub PR/review drafter, Docs/YouTube outlines, multi-tab pricing comparator & safe webmail triage (HITL on Send/Merge)',
+    tools: ['browser_github_extract_pr_context', 'browser_github_draft_review', 'browser_docs_extract_outline', 'browser_compare_tabs_pricing', 'browser_webmail_triage']
   }
 ];
 
@@ -147,7 +152,12 @@ const TOOL_TEST_PRESET_ARGS = {
   browser_capture_console: '{\n  "levels": ["error", "warn"],\n  "limit": 30\n}',
   browser_capture_network: '{\n  "onlyErrors": true,\n  "limit": 30\n}',
   browser_inspect_a11y_audit: '{}',
-  browser_fullpage_screenshot: '{\n  "format": "png"\n}'
+  browser_fullpage_screenshot: '{\n  "format": "png"\n}',
+  browser_github_extract_pr_context: '{\n  "maxFiles": 25,\n  "maxComments": 20\n}',
+  browser_github_draft_review: '{\n  "body": "Looks great! One small suggestion on error handling.",\n  "submit": false\n}',
+  browser_docs_extract_outline: '{\n  "maxHeadings": 60\n}',
+  browser_compare_tabs_pricing: '{\n  "maxTabs": 8\n}',
+  browser_webmail_triage: '{\n  "mode": "summarize"\n}'
 };
 
 const DEFAULT_ROUTING_PROFILES = {
@@ -2477,7 +2487,8 @@ async function refreshBridgeAndSkills() {
         { name: 'firewall-guardian', description: '5-layer threat scanning, Two-Tier Submit HITL & Memory DLP protection', verified: true, enabled: true, scopes: ['firewall:inspect'], sha256: 'verified-baseline' },
         { name: 'playbook-automator', description: 'Reusable Playbooks, Fail-Safe scheduled runs & .md/.csv/.json research exports', verified: true, enabled: true, scopes: ['browser:read', 'storage:playbooks', 'storage:exports'], sha256: 'verified-baseline' },
         { name: 'research-intelligence-copilot', description: 'Reader Markdown, JSON-LD/OG schemas, page diffs, video transcripts, batch form copilot & macro recorder', verified: true, enabled: true, scopes: ['browser:read', 'browser:interact', 'research:extract'], sha256: 'verified-baseline' },
-        { name: 'workspace-devtools-inspector', description: 'Tab Groups, Workspaces, Bookmarks/History recall, CDP DevTools console/network/A11y, PDF archival & downloads', verified: true, enabled: true, scopes: ['browser:read', 'browser:tabs', 'browser:screenshot', 'research:extract'], sha256: 'verified-baseline' }
+        { name: 'workspace-devtools-inspector', description: 'Tab Groups, Workspaces, Bookmarks/History recall, CDP DevTools console/network/A11y, PDF archival & downloads', verified: true, enabled: true, scopes: ['browser:read', 'browser:tabs', 'browser:screenshot', 'research:extract'], sha256: 'verified-baseline' },
+        { name: 'site-connectors-copilot', description: 'GitHub PR context & draft reviews, Docs/YouTube outlines, multi-tab pricing comparator & webmail triage', verified: true, enabled: true, scopes: ['browser:read', 'browser:interact', 'research:extract', 'firewall:approval:request'], sha256: 'verified-baseline' }
       ];
     }
   }

@@ -2,42 +2,42 @@
   <img src="./assets/harley-logo-512.png" alt="AgentHarley Robot with Claw Hands Icon" width="180" />
 </p>
 
-<h1 align="center">AgentHarley v2.0</h1>
+<h1 align="center">AgentHarley v2.3</h1>
 
 <p align="center">
   <strong>Local-First Autonomous Desktop AI Agent Platform (OpenClaw-Inspired)</strong><br/>
-  18-Step Multi-Turn Web Autonomy · Smart Two-Tier HITL · 17 React-Safe Browser Tools · SQLite + DLP Memory · Playbooks &amp; Research Exports · Android Voice &amp; Push Companion
+  18-Step Multi-Turn Web Autonomy · Smart Two-Tier HITL · 43 Browser Tools Across 10 Modular Packs · Chrome Side Panel · SQLite + DLP Memory · Playbooks &amp; PDF/Research Exports · Android Voice &amp; Push Companion
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Release-v2.0.0%20Upgraded%20from%20v1.0-F59E0B?style=flat-square&logoColor=0C0D10" alt="AgentHarley v2.0.0" />
+  <img src="https://img.shields.io/badge/Release-v2.3.0%20(Waves%201--3%20Complete)-F59E0B?style=flat-square&logoColor=0C0D10" alt="AgentHarley v2.3.0" />
   <img src="https://img.shields.io/badge/Runtime-Node.js%2022%2B%20ESM-F59E0B?style=flat-square&logo=node.js&logoColor=0C0D10" alt="Node.js 22+ ESM" />
   <img src="https://img.shields.io/badge/Core%20Dependencies-Zero-10B981?style=flat-square" alt="Zero Core Dependencies" />
   <img src="https://img.shields.io/badge/Security-5--Layer%20Firewall%20%2B%20Smart%20HITL-EF4444?style=flat-square" alt="5-Layer Agent Firewall" />
-  <img src="https://img.shields.io/badge/Skills-6%2F6%20SHA--256%20Verified-10B981?style=flat-square" alt="6/6 SHA-256 Verified Skills" />
-  <img src="https://img.shields.io/badge/Extension-Chrome%20MV3%20(17%20Tools)-FBBF24?style=flat-square&logo=googlechrome&logoColor=0C0D10" alt="Chrome MV3 Bridge" />
+  <img src="https://img.shields.io/badge/Skills-9%2F9%20SHA--256%20Verified-10B981?style=flat-square" alt="9/9 SHA-256 Verified Skills" />
+  <img src="https://img.shields.io/badge/Extension-Chrome%20MV3%20(10%20Packs%20%C2%B7%2043%20Tools)-FBBF24?style=flat-square&logo=googlechrome&logoColor=0C0D10" alt="Chrome MV3 Bridge v2.3" />
+  <img src="https://img.shields.io/badge/Tests-93%2F93%20Passing-10B981?style=flat-square" alt="93/93 Tests Passing" />
   <img src="https://img.shields.io/badge/Mobile-Android%20APK%20%2B%20PWA%20v2.0-D97706?style=flat-square&logo=android&logoColor=0C0D10" alt="Android APK + PWA v2.0" />
 </p>
 
 ---
 
-> ### ⚡ Upgraded to v2.0 — What's New Since v1.0
-> **AgentHarley v2.0** transforms Harley from a single-round assistant into a persistent, multi-step autonomous web agent with **Smart Two-Tier Autonomy**, **17 React/SPA-safe browser tools**, **Hybrid SQLite WAL + DLP-protected editable `memory.md`**, **saveable Fail-Safe Playbooks**, and **structured Markdown/CSV/JSON Research Exports** — while preserving **zero third-party runtime dependencies** across all core packages.
+> ### ⚡ Upgraded to v2.3 — Full 3-Wave Chrome Extension Expansion & v2.0 Platform
+> **AgentHarley v2.3** builds on the v2.0 persistent multi-step autonomous core (`18-step ReAct`, `Smart Two-Tier HITL`, `Hybrid SQLite WAL`, `DLP memory.md`, `Fail-Safe Playbooks`) by completing **all 3 Chrome Extension Tooling Waves** — expanding from 17 to **43 modular browser tools across 10 packs**, adding a docked **Chrome Side Panel Co-Pilot**, optional **Right-Click Context Menus**, **Visual Macro-to-Playbook Recording**, **DevTools Console/Network/A11y CDP Inspection**, **PDF Archival**, and **Domain-Aware Site Connectors** (GitHub, Docs/YouTube, Multi-Tab Pricing Comparator & Webmail Triage) with **zero elevated required permissions** and **zero third-party runtime dependencies** across core packages.
 
-| Capability | AgentHarley v1.0 | **AgentHarley v2.0 (Upgraded)** |
+| Version | Release Highlights | Tools & Skills |
 | :--- | :--- | :--- |
-| **Autonomous ReAct Loop** | `1-round execution` | **Up to 18-step multi-turn autonomous browser workflows** with live step telemetry & mid-loop HITL resume |
-| **Form & Action Safety** | `URL/Prompt checks` | **Smart Two-Tier Autonomy** (autonomous research & drafting, **1-click HITL filled-field preview** before `Submit` / `Send` / `Post` / `Pay` / `Delete`) |
-| **Browser Tools (Chrome Bridge + Electron)** | `11 tools` | **17 React/SPA-safe tools** (`browser_select_option`, `browser_press_key`, `browser_wait_for`, `browser_open_tab`, `browser_close_tab`, `browser_extract_table` + `research_export`) |
-| **Persistence & Memory** | `In-memory (reset on restart)` | **Hybrid SQLite WAL** (`.harley-data/harley.db`) + **DLP-protected editable `memory.md`** + **persistent Android pairing** |
-| **Automations & Research** | `One-off prompts` | **1-click Saveable Playbooks**, **Fail-Safe Scheduled Runs** (auto-pause + Mobile Push), & **Markdown/CSV/JSON Research Exports** |
-| **Skills & Security** | `5 verified skills` | **6/6 SHA-256 verified skills** (`+ playbook-automator`) + **Memory DLP Guard** + **0 Dependabot alerts** |
+| **v1.0** | Local-first Desktop Studio, Built-In Browser, 5-Layer Firewall, Model Hub, Chrome MV3 Bridge, Android Voice/Push Companion | `11 tools (4 packs)` · `5 skills` |
+| **v2.0** | 18-Step Multi-Turn ReAct, Smart Two-Tier Submit HITL + mid-loop resume, Hybrid SQLite WAL + DLP `memory.md`, Saveable Playbooks & Fail-Safe Scheduler, `.md`/`.csv`/`.json` Exports | `17 tools (4 packs)` · `6 skills` |
+| **v2.1 (Wave 1)** | **Pack 6 Research Intelligence** (Reader MD, JSON-LD, Page Diff, Video Transcripts, Amber Citations), **Pack 7 Form Co-Pilot** (Form Map + Safe Batch Fill), **Pack 8 Macro Recorder → Playbooks**, **Chrome Side Panel** & **Right-Click Context Menus** | `26 tools (7 packs)` · `7 skills` |
+| **v2.2 (Wave 2)** | **Pack 5 Workspace & Tabs** (Tab Groups, Dry-Run Dedupe, Workspaces, Scrubbed Bookmarks/History), **Pack 7 Extended** (CDP PDF Archival → `.harley-data/exports/` & Metadata-Only Downloads), **Pack 9 DevTools Inspector** (DLP Console, Auth-Header-Stripped Network, A11y & Web Vitals Audit, CDP Full-Page Screenshot) | `38 tools (9 packs)` · `8 skills` |
+| **v2.3 (Wave 3)** | **Pack 10 Site Connectors** — GitHub PR Context & Draft Review (Layer 3B HITL on Submit/Merge), Docs & YouTube Outlines, Multi-Tab Pricing Comparator (`Compare Tabs`), and DLP-Redacted Webmail Triage (Layer 3B HITL on Send/Delete) + Full Built-In Browser Parity | **`43 tools (10 packs)` · `9/9 SHA-256 skills` · `93/93 tests`** |
 
 ---
 
 ## What Is AgentHarley?
 
-**AgentHarley v2.0** ("Harley") is a local-first, security-hardened personal AI agent platform built in the spirit of **OpenClaw**. Designed in a **Charcoal & Molten Amber** interface with dynamic fade transitions, Harley gives you a desktop command center with its own **Built-In Multi-Tab Browser**, bridges **17 modular React/SPA-safe tools** directly into your daily Chrome browser via a **Manifest V3 Extension**, persists sessions, Playbooks, and DLP-guarded `memory.md` in **Hybrid SQLite WAL**, lets you trigger Playbooks and dispatch tasks from your **Android phone via voice notes** with **real-time push notifications**, and routes multi-turn tool calls across **all Frontier APIs, existing CLI subscriptions, and Free/Local models**—all guarded by a deterministic **5-Layer Agent Firewall**.
+**AgentHarley v2.3** ("Harley") is a local-first, security-hardened personal AI agent platform built in the spirit of **OpenClaw**. Designed in a **Charcoal & Molten Amber** interface with dynamic fade transitions, Harley gives you a desktop command center with its own **Built-In Multi-Tab Browser**, bridges **43 modular tools across 10 packs** plus a docked **Chrome Side Panel Co-Pilot** directly into your daily Chrome browser via a **Manifest V3 Extension**, persists sessions, Playbooks, PDF/research exports, and DLP-guarded `memory.md` in **Hybrid SQLite WAL**, lets you trigger Playbooks and dispatch tasks from your **Android phone via voice notes** with **real-time push notifications**, and routes multi-turn tool calls across **all Frontier APIs, existing CLI subscriptions, and Free/Local models**—all guarded by a deterministic **5-Layer Agent Firewall**.
 
 Core runtime packages (`@harley/shared`, `@harley/storage`, `@harley/firewall`, `@harley/models`, `@harley/gateway`) use **pure Node.js 22+/23 ESM with zero third-party runtime dependencies**, minimizing supply-chain attack surface and booting instantly.
 
@@ -47,6 +47,9 @@ Core runtime packages (`@harley/shared`, `@harley/storage`, `@harley/firewall`, 
 
 - **Desktop Studio Runthrough (30fps MP4):** [`docs/videos/agentharley-desktop-runthrough.mp4`](./docs/videos/agentharley-desktop-runthrough.mp4) *(Built-In Browser, A11y Tree Inspector, Live Firewall `BLOCK`s, Model Hub, Chrome Bridge Tool Test & Android QR Push)*
 - **Android Companion Runthrough (30fps MP4):** [`docs/videos/agentharley-android-runthrough.mp4`](./docs/videos/agentharley-android-runthrough.mp4) *(6-Digit HMAC Pairing, Live Voice Note -> Push Stream, Banking Portal Auto-Pause & Remote HITL Deny)*
+- **Wave 1 (`v2.1`) Side Panel & Packs 6–8 Live Test (30fps MP4):** [`docs/videos/agentharley-v21-sidepanel-packs-live.mp4`](./docs/videos/agentharley-v21-sidepanel-packs-live.mp4) & [`docs/videos/agentharley-v21-desktop-parity-firewall.mp4`](./docs/videos/agentharley-v21-desktop-parity-firewall.mp4) *(Reader Markdown, JSON-LD, Page Diff, Amber Citations, Safe Batch Fill, Macro → Playbook & Layer 3B Password Hard Block)*
+- **Wave 2 (`v2.2`) DevTools, Workspaces & PDF Archival Live Test (30fps MP4):** [`docs/videos/agentharley-v22-wave2-devtools-workspaces-live.mp4`](./docs/videos/agentharley-v22-wave2-devtools-workspaces-live.mp4) *(A11y Audit, Live 502 Network Auth-Header Stripping, Banking History Filter & 1-Click PDF Export)*
+- **Wave 3 (`v2.3`) Pack 10 Site Connectors & HITL Live Test (30fps MP4):** [`docs/videos/agentharley-v23-wave3-site-connectors-live.mp4`](./docs/videos/agentharley-v23-wave3-site-connectors-live.mp4) *(Multi-Tab Pricing Comparator, GitHub PR Draft, Webmail DLP Triage & Live Layer 3B HITL Approval Queue)*
 
 <table>
   <tr>
@@ -79,7 +82,7 @@ flowchart LR
     G <-->|"SQLite WAL + DLP memory.md"| S["Hybrid Storage<br/>(.harley-data/harley.db & exports)"]
     G <-->|"5-Layer Inspection & Smart Two-Tier HITL"| F["Agent Firewall v2.0<br/>(Prompt, Red-Lines, Mutation Gate, DLP, Ledger)"]
     G <-->|"Multi-Turn Tool Calling & STT"| L["Model Hub v2.0<br/>(Frontier, Subscriptions, Free, Local)"]
-    G <-->|"Authenticated JSON-RPC (/ws/bridge)"| C["Chrome MV3 Extension Bridge<br/>(17 React-Safe Tools & Scoped Tabs)"]
+    G <-->|"Authenticated JSON-RPC (/ws/bridge)"| C["Chrome MV3 Extension Bridge v2.3<br/>(43 Tools · 10 Packs · Side Panel)"]
 ```
 
 For an in-depth process-by-process breakdown with Mermaid flowcharts for each subsystem, see **[docs/BUILD_BRIEF.md](./docs/BUILD_BRIEF.md)**. For the complete **5-Layer Agent Firewall** architecture, engineering process, bespoke blueprints, and red-team benchmarks, read the **[AgentHarley Firewall Whitepaper](./Firewall%20whitepaper.md)**.
@@ -93,13 +96,19 @@ For an in-depth process-by-process breakdown with Mermaid flowcharts for each su
 - **Split-View Command Center + Built-In Browser:** Live **18-step execution timeline**, 1-click **Save as Playbook** & **Export (`.md`/`.csv`/`.json`)** actions, Two-Tier Form-Submit HITL preview cards, Back/Forward/Reload, Security Shield trust badges, compact Accessibility (`a11y`) Tree Inspector drawer, and a live glowing amber **"Harley Active"** overlay pill with one-click pause/reclaim.
 - **Eight Integrated Workspaces:** Command Center + Browser, Agent Firewall Shield, Model Hub, Chrome Extension Bridge & Skills Registry (17 tools & 6/6 verified skills), **Playbooks & Scheduler**, **Memory (`memory.md`) & Research Exports**, Android Voice & Push Pairing (with scannable QR code), and Governance Docs Viewer.
 
-### 2. Chrome Extension Bridge (`chrome-extension/`)
-- **Loadable Chrome Manifest V3 Extension** connecting to Harley over authenticated loopback WebSockets (`ws://127.0.0.1:4789/ws/bridge`).
-- **17 Modular React/SPA-Safe Browser Tools across Four Packs:**
-  - *Navigator & Tabs:* `browser_navigate`, `browser_list_tabs`, `browser_switch_tab`, `browser_open_tab`, `browser_close_tab`
-  - *A11y Vision & Sync:* `browser_a11y_snapshot` (OpenClaw-style compact `[ref=eN]` accessibility trees), `browser_screenshot`, `browser_wait_for`
-  - *React-Safe DOM Action:* `browser_click` (with submit-intent inspection), `browser_type` (React/Vue native value setter + input/change events), `browser_select_option`, `browser_press_key`, `browser_scroll`, `browser_extract_text`
-  - *Research Clipper:* `browser_extract_links`, `browser_extract_table`, `browser_page_metadata` *(paired with gateway `research_export` for `.md` / `.csv` / `.json` downloads)*
+### 2. Chrome Extension Bridge v2.3 (`chrome-extension/`)
+- **Loadable Chrome Manifest V3 Extension (`v2.3.0`)** connecting to Harley over authenticated loopback WebSockets (`ws://127.0.0.1:4789/ws/bridge`), paired with a docked **Chrome Side Panel Co-Pilot** (`sidepanel.html`) and optional **Right-Click Context Menus** (`"Ask Harley…"`).
+- **43 Modular Tools Across 10 Toggleable Packs (Zero Elevated Required Permissions):**
+  - *1. Navigator & Tabs (5):* `browser_navigate`, `browser_list_tabs`, `browser_switch_tab`, `browser_open_tab`, `browser_close_tab`
+  - *2. A11y Vision & Sync (3):* `browser_a11y_snapshot`, `browser_screenshot`, `browser_wait_for`
+  - *3. React-Safe DOM Action (6):* `browser_click`, `browser_type`, `browser_select_option`, `browser_press_key`, `browser_scroll`, `browser_extract_text`
+  - *4. Research Clipper (3):* `browser_extract_links`, `browser_extract_table`, `browser_page_metadata`
+  - *5. Workspace & Tabs Orchestrator (6 · opt-in `tabGroups`/`bookmarks`/`history`):* `browser_group_tabs`, `browser_dedupe_tabs`, `browser_save_workspace`, `browser_restore_workspace`, `browser_search_bookmarks`, `browser_search_history`
+  - *6. Research Intelligence (5):* `browser_extract_article_markdown`, `browser_extract_structured_data`, `browser_page_diff`, `browser_extract_video_transcript`, `browser_highlight_and_annotate`
+  - *7. Form & PDF Co-Pilot (4):* `browser_map_form_fields`, `browser_fill_form_batch` (blocks passwords/cards; HITL on submit), `browser_export_page_pdf` (auto-saved to `.harley-data/exports/`), `browser_list_downloads` (metadata only)
+  - *8. Visual Macro Recorder (2):* `browser_record_start`, `browser_record_stop` (masks secrets & auto-saves to Playbooks)
+  - *9. DevTools Inspector (4):* `browser_capture_console`, `browser_capture_network` (strips `Authorization`/`Cookie`/`Set-Cookie`), `browser_inspect_a11y_audit`, `browser_fullpage_screenshot`
+  - *10. Site Connectors (5):* `browser_github_extract_pr_context`, `browser_github_draft_review` (HITL on submit/merge), `browser_docs_extract_outline`, `browser_compare_tabs_pricing`, `browser_webmail_triage` (DLP-redacted; HITL on send/delete)
 - **Strict Tab Scoping & Safety:** Explicit per-tab opt-in (`"Allow Harley on this tab"`), automatic refusal on `chrome://` and banking/password-manager domains, password/payment input blocking, Shadow DOM amber activity pill, and a one-click **Emergency Pause / Kill Switch**.
 
 ### 3. 5-Layer Agent Firewall & Smart Two-Tier Autonomy (`packages/firewall/`)
@@ -208,10 +217,10 @@ export GITHUB_TOKEN="your-pat"          # GitHub Models Free + Copilot
 ## Verification & Security Audits
 
 ```bash
-# Run the full unit, integration & red-team security suite
+# Run the full unit, integration & red-team security suite (93/93 passing across 31 suites)
 npm test
 
-# Verify SHA-256 baseline digests for all 6/6 built-in SKILL.md manifests
+# Verify SHA-256 baseline digests for all 9/9 built-in SKILL.md manifests
 npm run audit:security
 ```
 
@@ -224,16 +233,16 @@ AgentHarley/
 ├── assets/                   # AgentHarley Robot-with-Claw-Hands PNG & SVG icons
 ├── bestpractices.md          # Local-first operational & engineering best practices
 ├── security.md               # 5-layer Agent Firewall & transport security specification
-├── skills.md                 # OpenClaw-compatible SKILL.md format, 17 v2.0 tools & 6-skill catalog
+├── skills.md                 # OpenClaw-compatible SKILL.md format, 43 tools & 9-skill catalog
 ├── docs/BUILD_BRIEF.md       # Process-by-process engineering brief & Mermaid diagrams
-├── skills/                   # 6 built-in SKILL.md packages (+ playbook-automator) & pinned hashes.json
+├── skills/                   # 9 built-in SKILL.md packages & pinned hashes.json
 ├── packages/
 │   ├── shared/               # Zero-dep JSON-RPC protocol, AES-256-GCM/HMAC crypto, YAML parser, WS
 │   ├── storage/              # Hybrid SQLite WAL (.harley-data/harley.db) + JSONL fallback + memory.md
 │   ├── firewall/             # 5-layer Agent Firewall, Smart Two-Tier HITL, Memory DLP & audit ledger
 │   ├── models/               # Multi-turn tool calling, Frontier/Sub/Free model catalog, vault & router
 │   └── gateway/              # Unified HTTP/WS/SSE Gateway, 18-Step ReAct, Playbooks, Scheduler & Exports
-├── chrome-extension/         # Loadable Chrome Manifest V3 Extension Bridge (17 React-safe tools)
+├── chrome-extension/         # Loadable Chrome Manifest V3 Extension v2.3 (43 tools · 10 packs · Side Panel)
 ├── desktop-app/              # Electron Desktop App + Built-In Multi-Tab Browser + web launcher (8 views)
 ├── android-app/              # Native Kotlin + Jetpack Compose Android APK project (v2.0.0)
 ├── mobile-web/               # Installable Mobile Companion PWA v2.0 served at /mobile

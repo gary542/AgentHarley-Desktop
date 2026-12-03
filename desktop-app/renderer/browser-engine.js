@@ -173,6 +173,8 @@ export class HarleyBrowserEngine {
 
     // Track non-sensitive form fields typed/selected for Two-Tier HITL mutationPreview
     this.recentFilledFields = [];
+    this.pageDiffBaselines = new Map();
+    this.macroRecording = { active: false, name: '', startedAt: null, url: '', steps: [], listenersAttached: false };
 
     // Interactive v2.0 Sandbox state for harley://sandbox
     this.sandboxState = {
@@ -1594,6 +1596,467 @@ export class HarleyBrowserEngine {
 
       case 'browser_extract_table': {
         return await this.extractTable(params);
+      }
+
+      // ── PACK 6 · RESEARCH INTELLIGENCE (5 tools) ───────────────────────────
+      case 'browser_extract_article_markdown': {
+        const maxChars = Math.min(40000, Math.max(500, Number(params.maxChars) || 18000));
+        if (isElectronWebview) {
+          const exec = await this.executeInWebview(
+            tab,
+            `((limit) => {
+              const ZW = /[\\u200B-\\u200D\\uFEFF\\u2060]/g;
+              const clean = (s) => String(s || '').replace(ZW, '').replace(/\\s+/g, ' ').trim();
+              const root = document.querySelector('article, main, [role="main"]') || document.body;
+              const blocks = [];
+              const walker = root.querySelectorAll('h1,h2,h3,h4,p,li,blockquote,pre');
+              for (const el of walker) {
+                if (el.closest('nav, header, footer, aside, script, style')) continue;
+                const txt = clean(el.innerText || el.textContent);
+                if (!txt) continue;
+                const tag = el.tagName.toLowerCase();
+                if (tag === 'h1') blocks.push('# ' + txt);
+                else if (tag === 'h2') blocks.push('## ' + txt);
+                else if (tag === 'h3') blocks.push('### ' + txt);
+                else if (tag === 'h4') blocks.push('#### ' + txt);
+                else if (tag === 'li') blocks.push('- ' + txt);
+                else if (tag === 'blockquote') blocks.push('> ' + txt);
+                else if (tag === 'pre') blocks.push('\`\`\`\\n' + (el.textContent || '').trim().slice(0, 1200) + '\\n\`\`\`');
+                else blocks.push(txt);
+              }
+              const md = ('# ' + clean(document.title) + '\\n\\n' + blocks.join('\\n\\n')).slice(0, limit);
+              const words = md.split(/\\s+/).filter(Boolean).length;
+              return {
+                ok: true,
+                url: location.href,
+                title: clean(document.title),
+                wordCount: words,
+                readingTimeMinutes: Math.max(1, Math.round(words / 220)),
+                markdown: md
+              };
+            })(${maxChars})`
+          );
+          return exec.ok ? { target: 'builtin', ...(exec.value || { ok: true }) } : { ok: false, target: 'builtin', error: exec.error };
+        }
+        const root = this.els.viewport || document.body;
+        const nodes = Array.from(root.querySelectorAll('h1,h2,h3,h4,p,li,blockquote,pre,tr'));
+        const lines = [];
+        for (const el of nodes) {
+          const txt = sanitizeDisplayText(el.textContent || '', 600);
+          if (!txt) continue;
+          const tag = el.tagName.toLowerCase();
+          if (tag === 'h1') lines.push(`# ${txt}`);
+          else if (tag === 'h2') lines.push(`## ${txt}`);
+          else if (tag === 'h3') lines.push(`### ${txt}`);
+          else if (tag === 'li') lines.push(`- ${txt}`);
+          else lines.push(txt);
+        }
+        const markdown = (`# ${tab?.title || 'Harley Workspace'}\n\n` + lines.join('\n\n')).slice(0, maxChars);
+        const wordCount = markdown.split(/\s+/).filter(Boolean).length;
+        return {
+          ok: true,
+          target: 'builtin',
+          url: tab?.url,
+          title: tab?.title,
+          wordCount,
+          readingTimeMinutes: Math.max(1, Math.round(wordCount / 220)),
+          markdown
+        };
+      }
+
+      case 'browser_extract_structured_data': {
+        if (isElectronWebview) {
+          const exec = await this.executeInWebview(
+            tab,
+            `(() => {
+              const jsonLd = [];
+              for (const s of document.querySelectorAll('script[type="application/ld+json"]')) {
+                try { jsonLd.push(JSON.parse(s.textContent || '')); } catch {}
+              }
+              const openGraph = {};
+              const twitter = {};
+              for (const m of document.querySelectorAll('meta[property], meta[name]')) {
+                const key = m.getAttribute('property') || m.getAttribute('name') || '';
+                const val = m.getAttribute('content') || '';
+                if (!val) continue;
+                if (key.startsWith('og:')) openGraph[key] = val;
+                else if (key.startsWith('twitter:')) twitter[key] = val;
+              }
+              return {
+                ok: true,
+                url: location.href,
+                title: document.title,
+                jsonLd,
+                openGraph,
+                twitter,
+                counts: { jsonLd: jsonLd.length, openGraph: Object.keys(openGraph).length, twitter: Object.keys(twitter).length }
+              };
+            })()`
+          );
+          return exec.ok ? { target: 'builtin', ...(exec.value || { ok: true }) } : { ok: false, target: 'builtin', error: exec.error };
+        }
+        return {
+          ok: true,
+          target: 'builtin',
+          url: tab?.url,
+          title: tab?.title,
+          jsonLd: [
+            {
+              '@context': 'https://schema.org',
+              '@type': 'SoftwareApplication',
+              name: 'AgentHarley Built-In Workspace',
+              url: tab?.url
+            }
+          ],
+          openGraph: { 'og:title': tab?.title || 'AgentHarley', 'og:type': 'website' },
+          twitter: {},
+          counts: { jsonLd: 1, openGraph: 2, twitter: 0 }
+        };
+      }
+
+      case 'browser_page_diff': {
+        const diffKey = String(params.key || tab?.url || 'active');
+        let currentText = '';
+        if (isElectronWebview) {
+          const exec = await this.executeInWebview(
+            tab,
+            `((sel) => {
+              const ZW = /[\\u200B-\\u200D\\uFEFF\\u2060]/g;
+              const root = (sel && document.querySelector(sel)) || document.body;
+              return (root?.innerText || '').replace(ZW, '').trim().slice(0, 20000);
+            })(${JSON.stringify(params.selector || '')})`
+          );
+          currentText = exec.ok ? String(exec.value || '') : '';
+        } else {
+          const root = (params.selector && this.els.viewport?.querySelector(params.selector)) || this.els.viewport;
+          currentText = sanitizeDisplayText(root?.innerText || '', 20000);
+        }
+
+        const currentLines = currentText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        const prev = this.pageDiffBaselines.get(diffKey);
+        if (!prev || params.reset === true) {
+          this.pageDiffBaselines.set(diffKey, { lines: currentLines, savedAt: new Date().toISOString() });
+          return {
+            ok: true,
+            target: 'builtin',
+            key: diffKey,
+            url: tab?.url,
+            baselineCreated: true,
+            changed: false,
+            lineCount: currentLines.length,
+            added: [],
+            removed: []
+          };
+        }
+        const prevSet = new Set(prev.lines);
+        const currSet = new Set(currentLines);
+        const added = currentLines.filter((l) => !prevSet.has(l)).slice(0, 80);
+        const removed = prev.lines.filter((l) => !currSet.has(l)).slice(0, 80);
+        if (params.updateBaseline !== false) {
+          this.pageDiffBaselines.set(diffKey, { lines: currentLines, savedAt: new Date().toISOString() });
+        }
+        return {
+          ok: true,
+          target: 'builtin',
+          key: diffKey,
+          url: tab?.url,
+          baselineCreated: false,
+          changed: added.length > 0 || removed.length > 0,
+          addedCount: added.length,
+          removedCount: removed.length,
+          added,
+          removed
+        };
+      }
+
+      case 'browser_extract_video_transcript': {
+        if (isElectronWebview) {
+          const exec = await this.executeInWebview(
+            tab,
+            `(() => {
+              const segments = [];
+              const ytNodes = document.querySelectorAll('ytd-transcript-segment-renderer');
+              for (const n of ytNodes) {
+                const ts = (n.querySelector('.segment-timestamp')?.textContent || '').trim();
+                const text = (n.querySelector('.segment-text')?.textContent || '').replace(/\\s+/g, ' ').trim();
+                if (text) segments.push({ timestamp: ts, text });
+              }
+              if (!segments.length) {
+                for (const v of document.querySelectorAll('video')) {
+                  for (const tr of Array.from(v.textTracks || [])) {
+                    for (const c of Array.from(tr.cues || [])) {
+                      if (c.text) segments.push({ timestamp: String(Math.floor(c.startTime || 0)) + 's', text: String(c.text).trim() });
+                    }
+                  }
+                }
+              }
+              return {
+                ok: true,
+                url: location.href,
+                title: document.title,
+                hasTranscript: segments.length > 0,
+                segmentCount: segments.length,
+                segments: segments.slice(0, 300),
+                transcript: segments.map((s) => (s.timestamp ? '[' + s.timestamp + '] ' : '') + s.text).join('\\n').slice(0, 20000)
+              };
+            })()`
+          );
+          return exec.ok ? { target: 'builtin', ...(exec.value || { ok: true }) } : { ok: false, target: 'builtin', error: exec.error };
+        }
+        return {
+          ok: true,
+          target: 'builtin',
+          url: tab?.url,
+          title: tab?.title,
+          hasTranscript: false,
+          segmentCount: 0,
+          segments: [],
+          transcript: '',
+          note: 'No video/caption track present in the local sandbox view.'
+        };
+      }
+
+      case 'browser_highlight_and_annotate': {
+        const ref = params.ref || '';
+        const selector = params.selector || '';
+        const note = String(params.note || 'Harley Citation').slice(0, 140);
+        const clear = params.clear === true;
+
+        if (isElectronWebview) {
+          const exec = await this.executeInWebview(
+            tab,
+            `((ref, selector, note, clear) => {
+              if (clear) {
+                document.querySelectorAll('[data-harley-annotated="1"]').forEach((el) => {
+                  el.style.outline = '';
+                  el.style.backgroundColor = '';
+                  el.removeAttribute('data-harley-annotated');
+                });
+                document.querySelectorAll('.harley-annotation-badge').forEach((b) => b.remove());
+                return { ok: true, cleared: true };
+              }
+              const el = ref ? document.querySelector('[data-harley-ref="' + CSS.escape(ref) + '"]') : (selector ? document.querySelector(selector) : null);
+              if (!el) return { ok: false, error: 'Target element not found for highlight' };
+              el.setAttribute('data-harley-annotated', '1');
+              el.style.outline = '2px solid #F59E0B';
+              el.style.outlineOffset = '3px';
+              el.style.backgroundColor = 'rgba(245, 158, 11, 0.14)';
+              el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              const badge = document.createElement('span');
+              badge.className = 'harley-annotation-badge';
+              badge.textContent = note;
+              badge.style.cssText = 'display:inline-block;margin-left:6px;padding:2px 7px;border-radius:999px;background:#F59E0B;color:#0C0D10;font:600 11px/1.3 system-ui,sans-serif;vertical-align:middle;';
+              el.insertAdjacentElement('afterend', badge);
+              return { ok: true, highlighted: ref || selector, note };
+            })(${JSON.stringify(ref)}, ${JSON.stringify(selector)}, ${JSON.stringify(note)}, ${clear})`
+          );
+          return exec.ok ? { target: 'builtin', ...(exec.value || { ok: true }) } : { ok: false, target: 'builtin', error: exec.error };
+        }
+
+        if (clear) {
+          this.els.viewport?.querySelectorAll('[data-harley-annotated="1"]').forEach((el) => {
+            el.style.outline = '';
+            el.style.backgroundColor = '';
+            el.removeAttribute('data-harley-annotated');
+          });
+          this.els.viewport?.querySelectorAll('.harley-annotation-badge').forEach((b) => b.remove());
+          return { ok: true, target: 'builtin', cleared: true };
+        }
+        const targetEl = this.resolveLocalElement(ref, selector);
+        if (!targetEl) return { ok: false, target: 'builtin', error: `Element not found (${ref || selector || 'none'})` };
+        targetEl.setAttribute('data-harley-annotated', '1');
+        targetEl.style.outline = '2px solid #F59E0B';
+        targetEl.style.outlineOffset = '3px';
+        targetEl.style.backgroundColor = 'rgba(245, 158, 11, 0.14)';
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const badge = document.createElement('span');
+        badge.className = 'harley-annotation-badge';
+        badge.textContent = note;
+        badge.style.cssText = 'display:inline-block;margin-left:6px;padding:2px 7px;border-radius:999px;background:#F59E0B;color:#0C0D10;font:600 11px/1.3 system-ui,sans-serif;';
+        targetEl.insertAdjacentElement('afterend', badge);
+        return { ok: true, target: 'builtin', highlighted: ref || selector, note };
+      }
+
+      // ── PACK 7 · FORM CO-PILOT (2 tools) ───────────────────────────────────
+      case 'browser_map_form_fields': {
+        if (isElectronWebview) {
+          const exec = await this.executeInWebview(
+            tab,
+            `(() => {
+              const SENS_RE = /\\b(password|passwd|pwd|cvv|cvc|card|credit|cc-|ssn|social|pin|secret|token)\\b/i;
+              const els = Array.from(document.querySelectorAll('input, select, textarea'));
+              const fields = [];
+              let idx = 1;
+              for (const el of els) {
+                const type = String(el.getAttribute('type') || el.tagName || 'text').toLowerCase();
+                if (type === 'hidden') continue;
+                const ref = el.getAttribute('data-harley-ref') || ('f' + idx++);
+                el.setAttribute('data-harley-ref', ref);
+                const labelEl = el.id ? document.querySelector('label[for="' + CSS.escape(el.id) + '"]') : el.closest('label');
+                const label = (labelEl?.textContent || el.getAttribute('aria-label') || el.placeholder || el.name || el.id || type).replace(/\\s+/g, ' ').trim().slice(0, 80);
+                const meta = [el.name, el.id, el.getAttribute('autocomplete'), label].filter(Boolean).join(' ');
+                const sensitive = type === 'password' || SENS_RE.test(meta);
+                fields.push({
+                  ref,
+                  tag: el.tagName.toLowerCase(),
+                  type,
+                  name: el.name || '',
+                  label,
+                  required: Boolean(el.required),
+                  sensitive,
+                  options: el.tagName === 'SELECT' ? Array.from(el.options).map((o) => ({ value: o.value, label: o.textContent.trim() })) : undefined
+                });
+              }
+              return { ok: true, url: location.href, fieldCount: fields.length, fields };
+            })()`
+          );
+          return exec.ok ? { target: 'builtin', ...(exec.value || { ok: true }) } : { ok: false, target: 'builtin', error: exec.error };
+        }
+
+        const els = Array.from(this.els.viewport?.querySelectorAll('input, select, textarea') || []);
+        const fields = [];
+        let idx = 1;
+        for (const el of els) {
+          const type = String(el.getAttribute('type') || el.tagName || 'text').toLowerCase();
+          if (type === 'hidden') continue;
+          const ref = el.getAttribute('data-harley-ref') || `f${idx++}`;
+          el.setAttribute('data-harley-ref', ref);
+          const labelEl = el.id ? this.els.viewport.querySelector(`label[for="${CSS.escape(el.id)}"]`) : el.closest('label');
+          const label = sanitizeDisplayText(labelEl?.textContent || el.getAttribute('aria-label') || el.placeholder || el.name || el.id || type, 80);
+          fields.push({
+            ref,
+            tag: el.tagName.toLowerCase(),
+            type,
+            name: el.name || '',
+            label,
+            required: Boolean(el.required),
+            sensitive: isSensitiveInputEl(el),
+            options: el.tagName === 'SELECT' ? Array.from(el.options).map((o) => ({ value: o.value, label: o.textContent.trim() })) : undefined
+          });
+        }
+        return { ok: true, target: 'builtin', url: tab?.url, fieldCount: fields.length, fields };
+      }
+
+      case 'browser_fill_form_batch': {
+        const rawFields = Array.isArray(params.fields)
+          ? params.fields
+          : params.fields && typeof params.fields === 'object'
+            ? Object.entries(params.fields).map(([key, value]) => ({ selector: key, ref: key, value }))
+            : [];
+        if (rawFields.length === 0) {
+          return { ok: false, target: 'builtin', error: 'fields array/map is required for browser_fill_form_batch' };
+        }
+
+        if (isElectronWebview) {
+          const exec = await this.executeInWebview(
+            tab,
+            `((items) => {
+              const SENS_RE = /\\b(password|passwd|pwd|cvv|cvc|card|credit|cc-|ssn|social|pin|secret|token)\\b/i;
+              const filled = [];
+              const skipped = [];
+              for (const item of items) {
+                const el = item.ref
+                  ? document.querySelector('[data-harley-ref="' + CSS.escape(item.ref) + '"]')
+                  : item.selector
+                    ? document.querySelector(item.selector)
+                    : item.name
+                      ? document.querySelector('[name="' + CSS.escape(item.name) + '"]')
+                      : null;
+                if (!el) { skipped.push({ target: item.ref || item.selector || item.name, reason: 'not_found' }); continue; }
+                const type = String(el.getAttribute('type') || el.type || '').toLowerCase();
+                const ac = String(el.getAttribute('autocomplete') || '').toLowerCase();
+                const meta = [el.name, el.id, el.getAttribute('aria-label'), el.placeholder, item.label].filter(Boolean).join(' ');
+                if (type === 'password' || ac.includes('cc-') || SENS_RE.test(meta)) {
+                  skipped.push({ target: item.ref || item.selector || item.name, reason: 'blocked_sensitive_field' });
+                  continue;
+                }
+                const val = String(item.value ?? item.text ?? '');
+                const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+                const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+                el.focus();
+                if (setter) setter.call(el, val); else el.value = val;
+                el.dispatchEvent(new Event('input', { bubbles: true }));
+                el.dispatchEvent(new Event('change', { bubbles: true }));
+                const label = (el.getAttribute('aria-label') || el.placeholder || el.name || el.id || 'Field').trim().slice(0, 60);
+                filled.push({ target: item.ref || item.selector || item.name, label, value: val });
+              }
+              return { ok: true, filledCount: filled.length, skippedCount: skipped.length, filled, skipped, submitted: false };
+            })(${JSON.stringify(rawFields)})`
+          );
+          if (exec.ok && exec.value?.filled) {
+            for (const f of exec.value.filled) this.recordFilledField(f.label, f.value);
+          }
+          return exec.ok ? { target: 'builtin', ...(exec.value || { ok: true }) } : { ok: false, target: 'builtin', error: exec.error };
+        }
+
+        const filled = [];
+        const skipped = [];
+        for (const item of rawFields) {
+          const el =
+            this.resolveLocalElement(item.ref || '', item.selector || '') ||
+            (item.name ? this.els.viewport?.querySelector(`[name="${CSS.escape(item.name)}"]`) : null);
+          if (!el) {
+            skipped.push({ target: item.ref || item.selector || item.name, reason: 'not_found' });
+            continue;
+          }
+          if (isSensitiveInputEl(el)) {
+            skipped.push({ target: item.ref || item.selector || item.name, reason: 'blocked_sensitive_field' });
+            continue;
+          }
+          const val = String(item.value ?? item.text ?? '');
+          el.focus();
+          setReactSafeValue(el, val);
+          const label = el.getAttribute('aria-label') || el.placeholder || el.name || el.id || 'Field';
+          this.recordFilledField(label, el.value);
+          filled.push({ target: item.ref || item.selector || item.name, label, value: el.value });
+        }
+        return {
+          ok: true,
+          target: 'builtin',
+          filledCount: filled.length,
+          skippedCount: skipped.length,
+          filled,
+          skipped,
+          submitted: false,
+          filledFields: this.recentFilledFields
+        };
+      }
+
+      // ── PACK 8 · MACRO RECORDER (2 tools) ──────────────────────────────────
+      case 'browser_record_start': {
+        this.macroRecording = {
+          active: true,
+          name: String(params.name || 'Built-In Macro Recording').slice(0, 120),
+          startedAt: new Date().toISOString(),
+          url: tab?.url || 'harley://sandbox',
+          steps: []
+        };
+        return {
+          ok: true,
+          target: 'builtin',
+          recording: true,
+          name: this.macroRecording.name,
+          startedAt: this.macroRecording.startedAt,
+          url: this.macroRecording.url
+        };
+      }
+
+      case 'browser_record_stop': {
+        const wasActive = this.macroRecording.active;
+        this.macroRecording.active = false;
+        const steps = this.macroRecording.steps.slice();
+        const name = String(params.name || this.macroRecording.name || 'Recorded Macro');
+        return {
+          ok: true,
+          target: 'builtin',
+          recording: false,
+          wasActive,
+          name,
+          url: tab?.url || this.macroRecording.url,
+          stepCount: steps.length,
+          steps,
+          suggestedPrompt: `Replay macro "${name}" on ${tab?.url || this.macroRecording.url}`
+        };
       }
 
       default:

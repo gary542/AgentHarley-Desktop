@@ -518,7 +518,13 @@ export class FirewallEngine extends EventEmitter {
         findings: mutRes.findings.length,
       };
 
-      if (mutRes.requiresApproval) {
+      if (mutRes.verdict === VERDICTS.BLOCK) {
+        allFindings.push(...mutRes.findings);
+        riskScore = Math.max(riskScore, mutRes.riskScore);
+        reasons.push(...mutRes.reasons);
+        if (mutRes.hardBlock) hardBlocked = true;
+        promoteVerdict(VERDICTS.BLOCK);
+      } else if (mutRes.requiresApproval) {
         allFindings.push(...mutRes.findings);
         riskScore = Math.max(riskScore, mutRes.riskScore);
         reasons.push(...mutRes.reasons);

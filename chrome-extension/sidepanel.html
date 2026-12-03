@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgentHarley Side Panel Co-Pilot</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <div class="sp-shell">
+    <header class="sp-header">
+      <div class="sp-brand">
+        <img src="icons/icon48.png" alt="AgentHarley" class="sp-logo" />
+        <div>
+          <div class="sp-title-row">
+            <span class="sp-title">HARLEY</span>
+            <span class="sp-v-pill">v2.1</span>
+          </div>
+          <div class="sp-sub">Chrome Side Panel Co-Pilot</div>
+        </div>
+      </div>
+      <div id="spStatusPill" class="sp-status offline">● Connecting</div>
+    </header>
+
+    <section class="sp-card sp-tab-card">
+      <div class="sp-label">ACTIVE CHROME TAB</div>
+      <div id="spTabTitle" class="sp-tab-title">Detecting active tab…</div>
+      <div id="spTabUrl" class="sp-tab-url">—</div>
+      <div class="sp-quick-actions">
+        <button id="spBtnArticle" class="sp-chip" type="button">Article MD</button>
+        <button id="spBtnStruct" class="sp-chip" type="button">JSON-LD</button>
+        <button id="spBtnMapForm" class="sp-chip" type="button">Map Form</button>
+        <button id="spBtnHighlight" class="sp-chip" type="button">Highlight</button>
+        <button id="spBtnRecord" class="sp-chip accent" type="button">● Record Macro</button>
+      </div>
+    </section>
+
+    <section class="sp-card sp-playbooks-card">
+      <div class="sp-row-head">
+        <span class="sp-label">SAVED PLAYBOOKS</span>
+        <button id="spRefreshPlaybooks" class="sp-link-btn" type="button">Refresh</button>
+      </div>
+      <div id="spPlaybooksList" class="sp-playbooks-list">
+        <span class="sp-muted">No playbooks loaded yet.</span>
+      </div>
+    </section>
+
+    <main id="spFeed" class="sp-feed">
+      <div class="sp-msg assistant">
+        <div class="sp-msg-meta">HARLEY · FIREWALL ARMED</div>
+        <div>Ready alongside your active Chrome tab. Use a quick tool above or ask Harley to research, diff, highlight, or map forms.</div>
+      </div>
+    </main>
+
+    <form id="spForm" class="sp-composer">
+      <input id="spInput" type="text" placeholder="Ask Harley about this tab…" autocomplete="off" />
+      <button id="spSendBtn" type="submit">Run</button>
+    </form>
+  </div>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

@@ -623,7 +623,23 @@ export class BridgeHub extends EventEmitter {
       return JSON.parse(outputFirewall.sanitizedContent);
     } catch {
       const clone = { ...obj, _firewallSanitized: true, _firewallReasons: outputFirewall.reasons || [] };
-      for (const field of ['text', 'content', 'snapshot', 'a11y', 'title', 'html']) {
+      const textFields = [
+        'text',
+        'content',
+        'snapshot',
+        'a11y',
+        'title',
+        'html',
+        'markdown',
+        'transcript',
+        'excerpt',
+        'summary',
+        'description',
+        'author',
+        'byline',
+        'note',
+      ];
+      for (const field of textFields) {
         if (typeof clone[field] === 'string' && typeof this.firewall.evaluateAction === 'function') {
           const fieldEval = this.firewall.evaluateAction({
             source: 'webpage',

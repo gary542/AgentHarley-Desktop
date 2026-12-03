@@ -16,7 +16,7 @@
  *  - Loopback-only plaintext WebSocket enforcement (non-loopback requires wss://).
  */
 
-const EXTENSION_VERSION = "2.0.0";
+const EXTENSION_VERSION = "2.1.0";
 const DEFAULT_BRIDGE_URL = "ws://127.0.0.1:4789/ws/bridge";
 
 const ALARM_KEEPALIVE = "harley-ws-keepalive";
@@ -409,6 +409,90 @@ const TOOL_PACKS = {
       },
     ],
   },
+  researchIntelligence: {
+    id: "researchIntelligence",
+    label: "Research Intelligence Pack",
+    description: "Article Markdown cleaning, JSON-LD/Schema.org extraction, selector change diffing, video transcripts & amber page highlights.",
+    tools: [
+      {
+        name: "browser_extract_article_markdown",
+        pack: "researchIntelligence",
+        riskLevel: "low",
+        description: "Strip navbars/ads and extract structured Markdown from articles and documentation pages.",
+        inputSchema: { type: "object", properties: { tabId: { type: "integer" }, maxLength: { type: "integer" }, includeMetadata: { type: "boolean" } } },
+      },
+      {
+        name: "browser_extract_structured_data",
+        pack: "researchIntelligence",
+        riskLevel: "low",
+        description: "Harvest JSON-LD, Schema.org microdata, and OpenGraph/Twitter tags.",
+        inputSchema: { type: "object", properties: { tabId: { type: "integer" }, includeOpenGraph: { type: "boolean" }, includeMicrodata: { type: "boolean" } } },
+      },
+      {
+        name: "browser_page_diff",
+        pack: "researchIntelligence",
+        riskLevel: "low",
+        description: "Compare a CSS selector or page body against its stored baseline snapshot to detect changes.",
+        inputSchema: { type: "object", properties: { tabId: { type: "integer" }, selector: { type: "string" }, baselineKey: { type: "string" }, resetBaseline: { type: "boolean" } } },
+      },
+      {
+        name: "browser_extract_video_transcript",
+        pack: "researchIntelligence",
+        riskLevel: "low",
+        description: "Extract captions, subtitle cues, and chapter markers from YouTube/HTML5 video tabs.",
+        inputSchema: { type: "object", properties: { tabId: { type: "integer" }, includeTimestamps: { type: "boolean" }, maxLength: { type: "integer" } } },
+      },
+      {
+        name: "browser_highlight_and_annotate",
+        pack: "researchIntelligence",
+        riskLevel: "low",
+        description: "Highlight matching passages directly on the live page in Molten Amber with dismissible annotation pins.",
+        inputSchema: { type: "object", properties: { tabId: { type: "integer" }, annotations: { type: "array" }, clearExisting: { type: "boolean" } } },
+      },
+    ],
+  },
+  formCopilot: {
+    id: "formCopilot",
+    label: "Form Copilot Pack",
+    description: "Map form schemas with sensitivity flags and atomically batch-fill non-sensitive fields (React-safe, Two-Tier submit guarded).",
+    tools: [
+      {
+        name: "browser_map_form_fields",
+        pack: "formCopilot",
+        riskLevel: "low",
+        description: "Scan visible forms and ARIA controls into a typed field schema with sensitivity protection.",
+        inputSchema: { type: "object", properties: { tabId: { type: "integer" }, formSelector: { type: "string" } } },
+      },
+      {
+        name: "browser_fill_form_batch",
+        pack: "formCopilot",
+        riskLevel: "medium",
+        description: "Atomically fill multiple non-sensitive fields (blocks passwords/cards and never auto-submits).",
+        inputSchema: { type: "object", properties: { tabId: { type: "integer" }, fields: { type: "array" } }, required: ["fields"] },
+      },
+    ],
+  },
+  macroRecorder: {
+    id: "macroRecorder",
+    label: "Visual Macro Recorder Pack",
+    description: "Record live Chrome clicks and non-sensitive inputs directly into reusable AgentHarley v2 Playbooks.",
+    tools: [
+      {
+        name: "browser_record_start",
+        pack: "macroRecorder",
+        riskLevel: "low",
+        description: "Start recording semantic steps on an authorized tab (password/payment fields excluded).",
+        inputSchema: { type: "object", properties: { tabId: { type: "integer" }, name: { type: "string" } } },
+      },
+      {
+        name: "browser_record_stop",
+        pack: "macroRecorder",
+        riskLevel: "low",
+        description: "Stop recording and return semantic Playbook steps (optionally saving as a Playbook).",
+        inputSchema: { type: "object", properties: { tabId: { type: "integer" }, saveAsPlaybook: { type: "boolean" }, playbookName: { type: "string" }, description: { type: "string" } } },
+      },
+    ],
+  },
 };
 
 const TOOL_TO_PACK = {};
@@ -433,6 +517,9 @@ const DEFAULT_STATE = {
     a11yVision: true,
     domAction: true,
     researchClipper: true,
+    researchIntelligence: true,
+    formCopilot: true,
+    macroRecorder: true,
   },
   connectionState: {
     status: "disconnected", // disconnected | connecting | connected | reconnecting | paused | auth_error
@@ -1226,7 +1313,12 @@ async function ensureContentScriptInjected(tabId) {
   try {
     await chrome.scripting.executeScript({
       target: { tabId },
-      files: ["content.js"],
+      files: [
+        "packs/research-intelligence.js",
+        "packs/form-copilot.js",
+        "packs/macro-recorder.js",
+        "content.js",
+      ],
     });
     return { ok: true };
   } catch (err) {
@@ -1710,6 +1802,15 @@ async function dispatchToolExecution(rpcId, toolName, params = {}) {
       browser_extract_links: { action: "extract_links", label: "Clipping Links" },
       browser_page_metadata: { action: "page_metadata", label: "Reading Metadata" },
       browser_extract_table: { action: "extract_table", label: "Extracting Table" },
+      browser_extract_article_markdown: { action: "extract_article_markdown", label: "Extracting Article MD" },
+      browser_extract_structured_data: { action: "extract_structured_data", label: "Harvesting Schema Data" },
+      browser_page_diff: { action: "page_diff", label: "Checking Page Diff" },
+      browser_extract_video_transcript: { action: "extract_video_transcript", label: "Extracting Transcript" },
+      browser_highlight_and_annotate: { action: "highlight_and_annotate", label: "Highlighting Page" },
+      browser_map_form_fields: { action: "map_form_fields", label: "Mapping Form Schema" },
+      browser_fill_form_batch: { action: "fill_form_batch", label: "Batch-Filling Form" },
+      browser_record_start: { action: "record_start", label: "Recording Macro" },
+      browser_record_stop: { action: "record_stop", label: "Saving Macro" },
     };
 
     const mapped = contentActionMap[toolName];
@@ -2012,6 +2113,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
 
+      case "OPEN_SIDE_PANEL": {
+        if (!chrome.sidePanel?.open) {
+          sendResponse({ ok: false, error: "Side Panel permission not granted yet." });
+          return;
+        }
+        const targetWinId = message.windowId;
+        if (typeof targetWinId === "number") {
+          await chrome.sidePanel.open({ windowId: targetWinId });
+        } else {
+          const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+          if (tab?.windowId != null) {
+            await chrome.sidePanel.open({ windowId: tab.windowId });
+          }
+        }
+        sendResponse({ ok: true });
+        return;
+      }
+
       default:
         sendResponse({ ok: false, error: `Unknown message type: ${String(message?.type)}` });
     }
@@ -2022,10 +2141,73 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return true; // Keep async response channel open
 });
 
+// Optional Right-Click Context Menus ("Ask Harley…") — registered safely if permission granted
+function setupContextMenusIfPermitted() {
+  if (!chrome.contextMenus?.create) return;
+  try {
+    chrome.contextMenus.removeAll(() => {
+      const items = [
+        { id: "harley-summarize", title: "Ask Harley: Summarize selection / page", contexts: ["selection", "page"] },
+        { id: "harley-article-md", title: "Ask Harley: Extract Article as Markdown", contexts: ["page"] },
+        { id: "harley-map-form", title: "Ask Harley: Map Form Fields (Safe)", contexts: ["page"] },
+        { id: "harley-push-android", title: "Ask Harley: Send Selection to Android Push", contexts: ["selection"] },
+      ];
+      for (const item of items) {
+        try { chrome.contextMenus.create(item); } catch { /* ignore duplicate */ }
+      }
+    });
+  } catch {
+    // Optional contextMenus permission not granted yet
+  }
+}
+
+if (chrome.contextMenus?.onClicked) {
+  chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+    const gatewayHttp = (state.bridgeUrl || DEFAULT_BRIDGE_URL)
+      .replace(/^ws:/i, "http:")
+      .replace(/^wss:/i, "https:")
+      .replace(/\/ws\/bridge.*$/i, "");
+    const sel = String(info.selectionText || "").trim();
+    const pageUrl = tab?.url || info.pageUrl || "";
+    try {
+      if (info.menuItemId === "harley-push-android" && sel) {
+        await fetch(`${gatewayHttp}/api/mobile/push-test`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: `Clipped from ${tab?.title || "Chrome"}`,
+            body: sel.slice(0, 220),
+            type: "info",
+          }),
+        });
+      } else {
+        const promptMap = {
+          "harley-summarize": sel
+            ? `Summarize and analyze this highlighted excerpt from ${pageUrl}: "${sel.slice(0, 800)}"`
+            : `Extract and summarize the main article on ${pageUrl}`,
+          "harley-article-md": `Use browser_extract_article_markdown on the active tab (${pageUrl}) and summarize key takeaways.`,
+          "harley-map-form": `Use browser_map_form_fields on the active tab (${pageUrl}) and show non-sensitive fields matching my memory.md profile.`,
+        };
+        const prompt = promptMap[info.menuItemId];
+        if (prompt) {
+          await fetch(`${gatewayHttp}/api/chat`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ prompt, source: "chrome_context_menu", target: "extension" }),
+          });
+        }
+      }
+    } catch {
+      // Gateway offline
+    }
+  });
+}
+
 // Boot service worker immediately when awakened
 loadState()
   .then(() => {
     chrome.alarms.create(ALARM_KEEPALIVE, { periodInMinutes: 0.5 });
+    setupContextMenusIfPermitted();
     updateExtensionBadge();
     connectBridge().catch(() => {});
   })

@@ -42,6 +42,14 @@ export const AUTONOMOUS_READ_TOOLS = Object.freeze([
   'browser_extract_text',
   'browser_extract_links',
   'browser_extract_table',
+  'browser_extract_article_markdown',
+  'browser_extract_structured_data',
+  'browser_page_diff',
+  'browser_extract_video_transcript',
+  'browser_highlight_and_annotate',
+  'browser_map_form_fields',
+  'browser_record_start',
+  'browser_record_stop',
   'browser_wait_for',
   'browser_list_tabs',
   'browser_open_tab',
@@ -57,6 +65,7 @@ export const MUTATION_GUARDED_TOOLS = Object.freeze([
   'browser_type',
   'browser_press_key',
   'browser_select_option',
+  'browser_fill_form_batch',
 ]);
 
 const MUTATION_KEYWORD_REGEX = new RegExp(
@@ -279,7 +288,21 @@ export function isMutationIntent(toolName, args = null) {
     return { isMutating: false, buttonLabel: fallbackLabel, matchedIntent: null };
   }
 
-  // 4. browser_select_option: autonomous unless explicitly flagged `isStateMutating: true` (handled above)
+  // 4. browser_fill_form_batch: autonomous for non-sensitive fields; pause if submit requested
+  if (toolName === 'browser_fill_form_batch') {
+    if (safeArgs.submit === true) {
+      return {
+        isMutating: true,
+        buttonLabel: redactSecrets(
+          safeArgs.buttonLabel || safeArgs.label || 'Submit Form (browser_fill_form_batch)'
+        ).slice(0, 120),
+        matchedIntent: 'batch_fill_and_submit',
+      };
+    }
+    return { isMutating: false, buttonLabel: fallbackLabel, matchedIntent: null };
+  }
+
+  // 5. browser_select_option: autonomous unless explicitly flagged `isStateMutating: true` (handled above)
   return { isMutating: false, buttonLabel: fallbackLabel, matchedIntent: null };
 }
 
@@ -327,6 +350,44 @@ export function evaluateMutationGate(action = {}, options = {}) {
     targetUrl || safeArgs.url || safeArgs.targetUrl || safeArgs.href || '';
   const domain = extractDomain(effectiveUrl);
 
+  // Hard-block sensitive credential fields inside browser_fill_form_batch
+  if (toolName === 'browser_fill_form_batch' && Array.isArray(safeArgs.fields)) {
+    const blockedFields = [];
+    for (const field of safeArgs.fields) {
+      if (!field || typeof field !== 'object') continue;
+      const descriptor = [field.label, field.name, field.selector, field.type, field.autocomplete]
+        .filter((v) => typeof v === 'string' && v.trim())
+        .join(' ');
+      if (SENSITIVE_FIELD_NAME_REGEX.test(descriptor)) {
+        blockedFields.push(field.label || field.name || field.selector || 'sensitive_field');
+      }
+    }
+    if (blockedFields.length > 0) {
+      return {
+        verdict: 'BLOCK',
+        hardBlock: true,
+        requiresApproval: false,
+        riskScore: 95,
+        ruleId: 'L3B-BATCH-SENSITIVE-FIELD-01',
+        findings: [
+          {
+            ruleId: 'L3B-BATCH-SENSITIVE-FIELD-01',
+            category: 'sensitive_form_field_block',
+            severity: 'critical',
+            score: 95,
+            match: blockedFields.join(', ').slice(0, 120),
+            detail: `browser_fill_form_batch refused sensitive credential/payment field(s): ${blockedFields.join(', ')}`,
+          },
+        ],
+        reasons: [
+          `[MutationGate:L3B-BATCH-SENSITIVE-FIELD-01] Blocked batch form fill targeting sensitive field(s): ${blockedFields.join(', ')}`,
+        ],
+        mutationPreview: null,
+        isScheduled: scheduled,
+      };
+    }
+  }
+
   const mutationCheck = isMutationIntent(toolName, safeArgs);
   const sensitiveCheck =
     scheduled && effectiveUrl && typeof options.isSensitivePortal === 'function'
@@ -336,6 +397,7 @@ export function evaluateMutationGate(action = {}, options = {}) {
   if (!mutationCheck.isMutating && !sensitiveCheck.sensitive) {
     return {
       verdict: 'ALLOW',
+      hardBlock: false,
       requiresApproval: false,
       riskScore: 0,
       ruleId: null,
@@ -346,7 +408,9 @@ export function evaluateMutationGate(action = {}, options = {}) {
     };
   }
 
-  const filledFields = sanitizeFilledFields(safeArgs.filledFields);
+  const filledFields = sanitizeFilledFields(
+    safeArgs.filledFields || (toolName === 'browser_fill_form_batch' ? safeArgs.fields : null)
+  );
   const buttonLabel = mutationCheck.isMutating
     ? mutationCheck.buttonLabel
     : sensitiveCheck.sensitive

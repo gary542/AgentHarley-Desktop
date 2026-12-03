@@ -1994,6 +1994,42 @@
         return performExtractTable(params);
       case "page_metadata":
         return performPageMetadata();
+      case "extract_article_markdown":
+        return window.__HARLEY_PACKS__?.researchIntelligence
+          ? window.__HARLEY_PACKS__.researchIntelligence.extractArticleMarkdown(params)
+          : { ok: false, error: "Research Intelligence pack not loaded." };
+      case "extract_structured_data":
+        return window.__HARLEY_PACKS__?.researchIntelligence
+          ? window.__HARLEY_PACKS__.researchIntelligence.extractStructuredData(params)
+          : { ok: false, error: "Research Intelligence pack not loaded." };
+      case "page_diff":
+        return window.__HARLEY_PACKS__?.researchIntelligence
+          ? window.__HARLEY_PACKS__.researchIntelligence.pageDiff(params)
+          : { ok: false, error: "Research Intelligence pack not loaded." };
+      case "extract_video_transcript":
+        return window.__HARLEY_PACKS__?.researchIntelligence
+          ? window.__HARLEY_PACKS__.researchIntelligence.extractVideoTranscript(params)
+          : { ok: false, error: "Research Intelligence pack not loaded." };
+      case "highlight_and_annotate":
+        return window.__HARLEY_PACKS__?.researchIntelligence
+          ? window.__HARLEY_PACKS__.researchIntelligence.highlightAndAnnotate(params, { resolveElement })
+          : { ok: false, error: "Research Intelligence pack not loaded." };
+      case "map_form_fields":
+        return window.__HARLEY_PACKS__?.formCopilot
+          ? window.__HARLEY_PACKS__.formCopilot.mapFormFields(params)
+          : { ok: false, error: "Form Copilot pack not loaded." };
+      case "fill_form_batch":
+        return window.__HARLEY_PACKS__?.formCopilot
+          ? window.__HARLEY_PACKS__.formCopilot.fillFormBatch(params, { resolveElement, recordFilledField })
+          : { ok: false, error: "Form Copilot pack not loaded." };
+      case "record_start":
+        return window.__HARLEY_PACKS__?.macroRecorder
+          ? window.__HARLEY_PACKS__.macroRecorder.recordStart(params)
+          : { ok: false, error: "Macro Recorder pack not loaded." };
+      case "record_stop":
+        return window.__HARLEY_PACKS__?.macroRecorder
+          ? window.__HARLEY_PACKS__.macroRecorder.recordStop(params)
+          : { ok: false, error: "Macro Recorder pack not loaded." };
       default:
         return { ok: false, error: `Unknown content tool action: ${String(action)}` };
     }

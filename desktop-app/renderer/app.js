@@ -75,6 +75,27 @@ const DEFAULT_TOOL_PACKS = [
     name: 'Research Clipper Pack (3)',
     desc: 'Structured table extraction, link harvesting & OpenGraph metadata',
     tools: ['browser_extract_links', 'browser_page_metadata', 'browser_extract_table']
+  },
+  {
+    name: 'Research Intelligence Pack (5)',
+    desc: 'Reader-mode Markdown, JSON-LD/OpenGraph extraction, page diffs, video transcripts & amber citations',
+    tools: [
+      'browser_extract_article_markdown',
+      'browser_extract_structured_data',
+      'browser_page_diff',
+      'browser_extract_video_transcript',
+      'browser_highlight_and_annotate'
+    ]
+  },
+  {
+    name: 'Form Co-Pilot Pack (2)',
+    desc: 'Semantic form field mapping & React-safe atomic batch filling (blocks passwords/cards; HITL on submit)',
+    tools: ['browser_map_form_fields', 'browser_fill_form_batch']
+  },
+  {
+    name: 'Macro Recorder Pack (2)',
+    desc: 'Demonstrate click/input workflows in Chrome & auto-save directly to Harley Playbooks (masks secrets)',
+    tools: ['browser_record_start', 'browser_record_stop']
   }
 ];
 
@@ -95,7 +116,16 @@ const TOOL_TEST_PRESET_ARGS = {
   browser_extract_text: '{}',
   browser_extract_links: '{}',
   browser_page_metadata: '{}',
-  browser_extract_table: '{\n  "selector": "#sandbox-research-table",\n  "maxRows": 20\n}'
+  browser_extract_table: '{\n  "selector": "#sandbox-research-table",\n  "maxRows": 20\n}',
+  browser_extract_article_markdown: '{\n  "maxChars": 16000\n}',
+  browser_extract_structured_data: '{}',
+  browser_page_diff: '{\n  "key": "sandbox-watch"\n}',
+  browser_extract_video_transcript: '{}',
+  browser_highlight_and_annotate: '{\n  "selector": "#sandbox-research-table",\n  "note": "Verified benchmark citation"\n}',
+  browser_map_form_fields: '{}',
+  browser_fill_form_batch: '{\n  "fields": [\n    { "ref": "e1", "label": "Researcher Name", "value": "Alex Mercer" },\n    { "ref": "e2", "label": "Research Topic", "value": "Wave 1 Extension Benchmarks" }\n  ],\n  "submit": false\n}',
+  browser_record_start: '{\n  "name": "Morning Research Workflow"\n}',
+  browser_record_stop: '{\n  "name": "Morning Research Workflow",\n  "saveAsPlaybook": true\n}'
 };
 
 const DEFAULT_ROUTING_PROFILES = {
@@ -2423,7 +2453,8 @@ async function refreshBridgeAndSkills() {
         { name: 'research-extractor', description: 'Structured page summarization, table extraction & safe link clipping', verified: true, enabled: true, scopes: ['browser:read'], sha256: 'verified-baseline' },
         { name: 'mobile-voice-messenger', description: 'Android voice note ingestion, Quick Playbooks & push status dispatch', verified: true, enabled: true, scopes: ['mobile:voice', 'mobile:push'], sha256: 'verified-baseline' },
         { name: 'firewall-guardian', description: '5-layer threat scanning, Two-Tier Submit HITL & Memory DLP protection', verified: true, enabled: true, scopes: ['firewall:inspect'], sha256: 'verified-baseline' },
-        { name: 'playbook-automator', description: 'Reusable Playbooks, Fail-Safe scheduled runs & .md/.csv/.json research exports', verified: true, enabled: true, scopes: ['browser:read', 'storage:playbooks', 'storage:exports'], sha256: 'verified-baseline' }
+        { name: 'playbook-automator', description: 'Reusable Playbooks, Fail-Safe scheduled runs & .md/.csv/.json research exports', verified: true, enabled: true, scopes: ['browser:read', 'storage:playbooks', 'storage:exports'], sha256: 'verified-baseline' },
+        { name: 'research-intelligence-copilot', description: 'Reader Markdown, JSON-LD/OG schemas, page diffs, video transcripts, batch form copilot & macro recorder', verified: true, enabled: true, scopes: ['browser:read', 'browser:interact', 'research:extract'], sha256: 'verified-baseline' }
       ];
     }
   }
@@ -2565,9 +2596,11 @@ function initBridgeControls() {
     try {
       const res = await api('/api/skills/verify', { method: 'POST' });
       const failed = res.allVerified === false || res.allValid === false || res.ok === false;
+      const verifiedCount = res.verifiedCount ?? res.results?.filter((r) => r.valid || r.verified).length ?? state.bridge.skills.length;
+      const totalCount = res.total ?? res.results?.length ?? state.bridge.skills.length;
       showToast(
         'Supply-Chain Verification',
-        failed ? 'Hash mismatch detected!' : 'All 6/6 SKILL.md SHA-256 hashes verified!',
+        failed ? 'Hash mismatch detected!' : `All ${verifiedCount}/${totalCount} SKILL.md SHA-256 hashes verified!`,
         failed ? 'error' : 'success'
       );
       refreshBridgeAndSkills();

@@ -1,10 +1,13 @@
 {
   "manifest_version": 3,
-  "name": "AgentHarley v2.0 Extension Bridge",
+  "name": "AgentHarley v2.1 Extension Bridge",
   "short_name": "Harley Bridge",
-  "version": "2.0.0",
-  "description": "AgentHarley v2.0 Chrome Extension Bridge — Scoped multi-step browser automation, React-safe forms, compact A11y snapshots & 5-layer Firewall protection",
+  "version": "2.1.0",
+  "description": "AgentHarley v2.1 Chrome Extension Bridge — 26 modular tools across 7 packs, Research Intelligence, Form Copilot, Visual Macro Recorder, Side Panel & 5-layer Firewall protection",
   "minimum_chrome_version": "116",
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -31,7 +34,9 @@
     "alarms"
   ],
   "optional_permissions": [
-    "debugger"
+    "debugger",
+    "sidePanel",
+    "contextMenus"
   ],
   "host_permissions": [
     "http://127.0.0.1/*",

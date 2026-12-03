@@ -54,9 +54,9 @@
         <div class="brand-copy">
           <div class="brand-title-row">
             <h1 class="brand-title">HARLEY</h1>
-            <span class="version-pill" aria-label="Version 2.0">v2.0</span>
+            <span class="version-pill" aria-label="Version 2.1">v2.1</span>
           </div>
-          <p class="brand-sub">v2.0 Upgraded · React-Safe Forms · 17 Tools</p>
+          <p class="brand-sub">v2.1 · 7 Packs · 26 Tools · Side Panel</p>
         </div>
       </div>
 
@@ -121,7 +121,10 @@
     <section class="card fade-in stagger-3" aria-label="Modular Tool Packs">
       <div class="card-head">
         <span class="card-title">Modular Tool Packs</span>
-        <span id="enabledToolsCount" class="muted-meta">17 tools active</span>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button id="openSidePanelBtn" class="text-btn" type="button" title="Open Harley Co-Pilot in Chrome Side Panel">Side Panel</button>
+          <span id="enabledToolsCount" class="muted-meta">26 tools active</span>
+        </div>
       </div>
 
       <div class="packs-grid">
@@ -167,6 +170,39 @@
             </span>
           </div>
           <span class="pack-tools" title="links · page metadata · extract_table">links · metadata · extract_table</span>
+        </label>
+
+        <label class="pack-tile" data-pack="researchIntelligence">
+          <div class="pack-top">
+            <span class="pack-name">Research Intel</span>
+            <span class="switch switch-sm">
+              <input type="checkbox" data-pack-toggle="researchIntelligence" checked />
+              <span class="slider"></span>
+            </span>
+          </div>
+          <span class="pack-tools" title="article MD · JSON-LD · page diff · transcript · highlight">article MD · JSON-LD · diff · video · pin</span>
+        </label>
+
+        <label class="pack-tile" data-pack="formCopilot">
+          <div class="pack-top">
+            <span class="pack-name">Form Copilot</span>
+            <span class="switch switch-sm">
+              <input type="checkbox" data-pack-toggle="formCopilot" checked />
+              <span class="slider"></span>
+            </span>
+          </div>
+          <span class="pack-tools" title="map_form_fields · fill_form_batch">map fields · batch fill (safe)</span>
+        </label>
+
+        <label class="pack-tile" data-pack="macroRecorder">
+          <div class="pack-top">
+            <span class="pack-name">Macro Recorder</span>
+            <span class="switch switch-sm">
+              <input type="checkbox" data-pack-toggle="macroRecorder" checked />
+              <span class="slider"></span>
+            </span>
+          </div>
+          <span class="pack-tools" title="record_start · record_stop -> Playbook">record -> save Playbook</span>
         </label>
       </div>
     </section>

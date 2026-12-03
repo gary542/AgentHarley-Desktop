@@ -677,4 +677,84 @@ describe('v2.0 Smart Two-Tier Autonomy Mutation Gate, Scheduled Playbook Fail-Sa
 
     assert.equal(fw.verifyAuditIntegrity().valid, true);
   });
+
+  it('enforces Wave 1 (v2.1) Pack 6/7/8 rules: autonomous reads, hard-block sensitive batch fields, HITL on batch submit', () => {
+    const fw = createFirewall({ policyMode: 'balanced' });
+
+    // 1. All 8 read/annotation/record Wave 1 tools are autonomously ALLOWED on safe domains
+    const safeWave1Tools = [
+      'browser_extract_article_markdown',
+      'browser_extract_structured_data',
+      'browser_page_diff',
+      'browser_extract_video_transcript',
+      'browser_highlight_and_annotate',
+      'browser_map_form_fields',
+      'browser_record_start',
+      'browser_record_stop',
+    ];
+    for (const toolName of safeWave1Tools) {
+      const res = fw.evaluateAction({
+        source: 'agent',
+        type: 'tool_call',
+        toolName,
+        args: { maxChars: 4000 },
+        targetUrl: 'https://docs.example.com/guide',
+      });
+      assert.equal(res.verdict, VERDICTS.ALLOW, `Expected ALLOW for ${toolName}`);
+    }
+
+    // 2. Non-sensitive browser_fill_form_batch with submit: false -> ALLOW
+    const safeBatch = fw.evaluateAction({
+      source: 'agent',
+      type: 'tool_call',
+      toolName: 'browser_fill_form_batch',
+      args: {
+        fields: [
+          { ref: 'e1', label: 'Full Name', value: 'Alex Mercer' },
+          { ref: 'e2', label: 'Company', value: 'Acme Research' },
+        ],
+        submit: false,
+      },
+      targetUrl: 'https://forms.example.com/contact',
+    });
+    assert.equal(safeBatch.verdict, VERDICTS.ALLOW);
+
+    // 3. Sensitive field (password / CVV / SSN) in browser_fill_form_batch -> HARD BLOCK
+    const blockedBatch = fw.evaluateAction({
+      source: 'agent',
+      type: 'tool_call',
+      toolName: 'browser_fill_form_batch',
+      args: {
+        fields: [
+          { ref: 'e1', label: 'Username', value: 'alex' },
+          { ref: 'e2', label: 'Account Password', type: 'password', value: 'NotAllowed123!' },
+        ],
+        submit: false,
+      },
+      targetUrl: 'https://app.example.com/profile',
+    });
+    assert.equal(blockedBatch.verdict, VERDICTS.BLOCK);
+    assert.ok(blockedBatch.riskScore >= 90);
+    assert.ok(blockedBatch.reasons.some((r) => /sensitive|password|payment/i.test(r)));
+
+    // 4. browser_fill_form_batch with submit: true -> REQUIRE_APPROVAL (Layer 3B HITL)
+    const submitBatch = fw.evaluateAction({
+      source: 'agent',
+      type: 'tool_call',
+      toolName: 'browser_fill_form_batch',
+      args: {
+        fields: [
+          { ref: 'e1', label: 'Researcher Name', value: 'Alex Mercer' },
+          { ref: 'e2', label: 'Topic', value: 'Security Benchmarks' },
+        ],
+        submit: true,
+        buttonLabel: 'Submit Research Application',
+      },
+      targetUrl: 'https://forms.example.com/apply',
+    });
+    assert.equal(submitBatch.verdict, VERDICTS.REQUIRE_APPROVAL);
+    assert.ok(submitBatch.approvalId);
+    assert.ok(submitBatch.mutationPreview);
+    assert.equal(submitBatch.mutationPreview.filledFields.length, 2);
+  });
 });

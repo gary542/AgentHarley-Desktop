@@ -1,9 +1,9 @@
 # AgentHarley v2.0 — Engineering Build Brief
 
-> **Version:** `2.0.0` (Upgraded from `1.0.0`)  
+> **Version:** `2.0.0` Core + Chrome Extension `v2.1.0` (Wave 1 Tooling Expansion)  
 > **Architecture:** OpenClaw-Inspired Local-First Autonomous Desktop AI Agent Platform  
 > **Runtime:** Node.js 23 ESM (`--experimental-sqlite` with automatic atomic JSONL fallback · zero third-party runtime dependencies across core packages)  
-> **Verification Status:** 78/78 unit & E2E tests passing (28 suites) · 6/6 SHA-256 skill baseline checks passing · 10/10 v2.0 cross-surface contract findings resolved · 0 secret/hygiene findings
+> **Verification Status:** 83/83 unit & E2E tests passing (29 suites) · 7/7 SHA-256 skill baseline checks passing · 26 browser tools across 7 modular packs · 0 secret/hygiene findings
 
 ---
 
@@ -17,10 +17,10 @@
 |---|---|---|
 | **Autonomous ReAct Loop** | 1-round demo execution (`maxSteps: 5`, single-turn break) | True multi-turn native tool-calling loop up to **18 steps** with live `agent.step_progress` streaming |
 | **Form & Action Safety** | Prompt/URL checks + manual approval for sensitive portals | **Smart Two-Tier Autonomy**: autonomous read/navigation/search/filling, automatic HITL pause with DLP-redacted `mutationPreview` (`buttonLabel`, `domain`, `filledFields`) before `Submit`/`Send`/`Post`/`Pay`/`Delete` + exact mid-loop resume |
-| **Browser Tools (Chrome + Electron)** | 11 basic tools (`browser_type` not SPA-safe) | **17 React/Vue/Angular SPA-safe & multi-tab tools** (`browser_select_option`, `browser_press_key`, `browser_wait_for`, `browser_open_tab`, `browser_close_tab`, `browser_extract_table`) + `research_export` |
+| **Browser Tools (Chrome + Electron)** | 11 basic tools (`browser_type` not SPA-safe) | **26 modular tools across 7 packs** (v2.0 SPA/tab tools + Wave 1 Packs 6, 7 & 8: Reader Markdown, JSON-LD/OG, Page Diff, Video Transcripts, Amber Citations, Form Co-Pilot batch fill, and Macro-to-Playbook Recorder) + `research_export` + **Chrome Side Panel** + optional **Right-Click Context Menus** |
 | **Persistence & Memory** | Ephemeral in-memory state (wiped on restart) | **Hybrid SQLite WAL** (`.harley-data/harley.db`, `0o600`) with transparent atomic JSONL fallback (`harley-store.json`) + editable **DLP-protected `.harley-data/memory.md`** + persistent Android HMAC pairing |
-| **Automations & Exports** | One-off ad-hoc prompts | **Saveable Playbooks** (1-click from any run), zero-dep **Interval/Cron Scheduler** with **Fail-Safe Pause + Mobile Push**, and downloadable **Markdown / CSV / JSON Research Exports** |
-| **Skills & Desktop/Mobile UX** | 5 verified skills · 6 Desktop workspaces | **6/6 SHA-256 verified skills** (`playbook-automator`) · **8 Desktop workspaces** (`v2.0 Changelog`, Playbooks, Memory & Exports) · Mobile PWA **Quick Playbooks** & form-fill HITL preview cards |
+| **Automations & Exports** | One-off ad-hoc prompts | **Saveable Playbooks** (1-click from any run or live Chrome Macro Recording), zero-dep **Interval/Cron Scheduler** with **Fail-Safe Pause + Mobile Push**, and downloadable **Markdown / CSV / JSON Research Exports** |
+| **Skills & Desktop/Mobile UX** | 5 verified skills · 6 Desktop workspaces | **7/7 SHA-256 verified skills** (`playbook-automator`, `research-intelligence-copilot`) · **8 Desktop workspaces** · **Chrome Side Panel Co-Pilot** · Mobile PWA **Quick Playbooks** & form-fill HITL preview cards |
 
 Harley v2.0 connects **seven cooperating processes** around its loopback-first Gateway (`127.0.0.1:4789`):
 1. **Desktop App, Built-In Multi-Tab Browser & v2.0 Workspaces** (`desktop-app/`)
@@ -44,7 +44,10 @@ Harley v2.0 connects **seven cooperating processes** around its loopback-first G
 | Modified | `desktop-app/{package.json,main.js,preload.js,launch-web.mjs}` & `desktop-app/renderer/{index.html,styles.css,app.js,browser-engine.js,components.js}` | Upgraded to v2.0 with safe Electron `<webview>` DOM injection IPC, 17-tool `HarleyBrowserEngine` + interactive `harley://sandbox` form & table, `v2.0` header/Changelog modal, 18-step live timeline, Two-Tier HITL preview cards, and 2 new workspaces (**Playbooks & Scheduler**, **Memory & Exports**). |
 | Created / Modified | `skills/playbook-automator/SKILL.md`, `skills/hashes.json`, `skills.md` | Added 6th least-privilege OpenClaw skill (`playbook-automator`), updated SHA-256 baseline digests (`6/6 PASS`), and documented all v2.0 browser & export tools. |
 | Modified | `mobile-web/{index.html,mobile.css,mobile.js,manifest.webmanifest,sw.js}`, `android-app/app/{build.gradle.kts,src/main/res/values/strings.xml}`, `README.md` | Added v2.0 header badge, Quick Playbooks 1-tap strip, rich `mutationPreview` filled-field approval cards, `harley-mobile-v2` SW cache, Android `versionName = "2.0.0"` (`versionCode = 2`), and prominent v1.0 → v2.0 upgrade table in `README.md`. |
-| Created / Modified | `tests/e2e-v2.test.mjs`, `tests/e2e-security.test.mjs` | Added 7 live v2.0 E2E suites (18-step ReAct + mid-loop HITL resume, exports, playbooks + scheduled Fail-Safe Pause, restart durability, Memory DLP, 17 tools) and updated v1 regression suite for 6/6 verified skills. |
+| Created / Modified | `tests/e2e-v2.test.mjs`, `tests/e2e-security.test.mjs` | Added 7 live v2.0 E2E suites (18-step ReAct + mid-loop HITL resume, exports, playbooks + scheduled Fail-Safe Pause, restart durability, Memory DLP, 17 tools) and updated v1 regression suite for verified skills. |
+| Created / Modified | `packages/shared/src/protocol.mjs`, `packages/firewall/src/{mutation-guard,firewall-engine}.mjs`, `packages/firewall/test/firewall.test.mjs` | **Wave 1 (v2.1):** Registered 9 new Wave 1 tool schemas (26 tools total), added Layer 3B hard `BLOCK` (`L3B-BATCH-SENSITIVE-FIELD-01`) for password/card/SSN targets in `browser_fill_form_batch`, added `REQUIRE_APPROVAL` (`L3B-MUTATION-SUBMIT-01`) when `submit: true`, and added Wave 1 Firewall unit tests. |
+| Created / Modified | `chrome-extension/packs/{research-intelligence,form-copilot,macro-recorder}.js`, `chrome-extension/sidepanel.{html,css,js}`, `chrome-extension/{manifest.json,background.js,content.js,popup.html,popup.js}` | **Wave 1 (v2.1):** Upgraded Chrome MV3 extension to `2.1.0` with 3 new modular content packs (9 tools, 26 total across 7 packs), Charcoal & Molten Amber Chrome Side Panel Co-Pilot, optional `"Ask Harley…"` right-click context menus, and secret-masking live macro recording. |
+| Created / Modified | `packages/gateway/src/{agent-orchestrator,bridge-hub,server}.mjs`, `desktop-app/renderer/{browser-engine.js,index.html,app.js}`, `skills/research-intelligence-copilot/SKILL.md`, `skills/hashes.json`, `skills.md`, `tests/e2e-extension-packs.test.mjs` | **Wave 1 (v2.1):** Wired all 9 tools into `AgentOrchestrator`, expanded `BridgeHub` Layer 1B fallback field sanitization (`markdown`, `transcript`, `excerpt`, `summary`, etc.), auto-persisted `browser_record_stop({ saveAsPlaybook: true })` to Playbooks, mirrored Packs 6–8 in `HarleyBrowserEngine` & Desktop Bridge UI, added 7th verified skill (`7/7 PASS`), and added `tests/e2e-extension-packs.test.mjs`. |
 
 ---
 
@@ -177,31 +180,34 @@ flowchart TD
 
 ---
 
-### Process 5: Authenticated Chrome MV3 Extension Bridge — 17 SPA-Safe Tools (`chrome-extension/`, `bridge-hub.mjs`)
+### Process 5: Authenticated Chrome MV3 Extension Bridge — 26 Tools across 7 Packs & Side Panel (`chrome-extension/`, `bridge-hub.mjs`)
 
-- **Role:** Exposes the user's real Google Chrome browser to Harley as **17 modular, per-tab-scoped JSON-RPC 2.0 tools** with React/Vue/Angular-safe form automation, submit-intent metadata detection, banking/auth protection, and an instant human pause switch.
-- **Inputs & Triggers:** Connects outbound from MV3 `background.js` (`v2.0.0`) to `ws://127.0.0.1:4789/ws/bridge?token=<pairingToken>`, responds to popup controls (`popup.js`), and executes JSON-RPC tool calls forwarded by `BridgeHub`.
+- **Role:** Exposes the user's real Google Chrome browser to Harley as **26 modular, per-tab-scoped JSON-RPC 2.0 tools across 7 toggleable packs**, paired with a docked **Chrome Side Panel Co-Pilot** (`sidepanel.html`), optional **Right-Click Context Menus**, React/Vue/Angular-safe form automation, submit-intent metadata detection, banking/auth protection, and an instant human pause switch.
+- **Inputs & Triggers:** Connects outbound from MV3 `background.js` (`v2.1.0`) to `ws://127.0.0.1:4789/ws/bridge?token=<pairingToken>`, responds to popup (`popup.js`), Side Panel (`sidepanel.js`), and optional right-click context menu triggers, and executes JSON-RPC tool calls forwarded by `BridgeHub`.
 - **Step-by-Step Mechanics:**
   1. `BridgeHub` authenticates the pairing token in constant time (`constantTimeEqual`), sends `bridge.welcome`, and tracks registered tool packs and `allowedTabIds`.
-  2. `background.js` registers all **17 v2.0 tools** across 4 modular packs: **Navigator (5)** (`navigate`, `list_tabs`, `switch_tab`, `open_tab`, `close_tab`), **A11y Vision (3)** (`a11y_snapshot`, `screenshot`, `wait_for`), **DOM Action (6)** (`click`, `type`, `select_option`, `press_key`, `scroll`, `extract_text`), and **Research Clipper (3)** (`extract_links`, `page_metadata`, `extract_table`).
-  3. `browser_open_tab` permits only safe `http(s)://` URLs (blocking restricted/sensitive domains + post-redirect checks) and auto-scopes newly opened safe tabs into `allowedTabIds`; `browser_close_tab` refuses closing any tab outside `allowedTabIds`.
-  4. Inside authorized tabs, `content.js` renders the Shadow DOM **`HARLEY v2 · <action>`** amber HUD pill, executes React/Vue/Angular-safe `browser_type` (using native prototype `value` setters + `_valueTracker` sync + `input`/`change`/`blur` events while hard-blocking password/OTP/payment fields), tracks non-sensitive `recentFilledFields`, inspects clicks/Enter presses for submit intent (`{ isStateMutating, buttonLabel, filledFields }`), and supports `browser_select_option`, `browser_press_key`, `browser_wait_for` (`MutationObserver` + polling), and sanitized `browser_extract_table`.
-- **Outputs & Handoffs:** Returns structured a11y snapshots, sanitized tables/text/links, screenshots, and submit-intent metadata back to **Process 2 (`BridgeHub` → `AgentOrchestrator`)**, where observations are re-sanitized by **Process 3**.
+  2. `background.js` registers all **26 tools across 7 modular packs**: **Navigator (5)**, **A11y Vision (3)**, **DOM Action (6)**, **Research Clipper (3)**, plus Wave 1's **Research Intelligence (5)** (`browser_extract_article_markdown`, `browser_extract_structured_data`, `browser_page_diff`, `browser_extract_video_transcript`, `browser_highlight_and_annotate`), **Form Co-Pilot (2)** (`browser_map_form_fields`, `browser_fill_form_batch`), and **Macro Recorder (2)** (`browser_record_start`, `browser_record_stop`).
+  3. `ensureContentScriptInjected()` injects modular `packs/research-intelligence.js`, `packs/form-copilot.js`, and `packs/macro-recorder.js` before `content.js` on authorized tabs only.
+  4. `browser_fill_form_batch` is dual-guarded: **Layer 3B** hard-blocks (`L3B-BATCH-SENSITIVE-FIELD-01`) any password/card/SSN field before RPC dispatch and pauses for HITL (`L3B-MUTATION-SUBMIT-01`) if `submit: true`, while `packs/form-copilot.js` also skips sensitive inputs in-DOM. `packs/macro-recorder.js` automatically masks/excludes password/OTP/card inputs, and `browser_record_stop({ saveAsPlaybook: true })` automatically persists recorded workflows into **Process 7 (`PlaybookScheduler`)**.
+- **Outputs & Handoffs:** Returns structured a11y snapshots, sanitized Markdown/JSON-LD/diffs/transcripts/tables, form schemas, and sanitized macro steps back to **Process 2 (`BridgeHub` → `AgentOrchestrator`)**, where all extracted web content is scanned and sanitized by **Process 3 (Layer 1B)**.
 
 ```mermaid
 flowchart TD
-    A["Chrome MV3 Service Worker (v2.0)"] --> B["Auth Connect (/ws/bridge?token=...)"]
+    A["Chrome MV3 (v2.1) + Side Panel + Context Menus"] --> B["Auth Connect (/ws/bridge?token=...)"]
     B -->|"Invalid"| Z["HTTP 401 Reject"]
-    B -->|"Valid"| C["Register 17 Tools (4 Packs) & Tab Scope"]
+    B -->|"Valid"| C["Register 26 Tools (7 Packs) & Tab Scope"]
     C --> D["Receive JSON-RPC 2.0 Tool Call"]
     D --> E{"Paused, Unscoped, or Sensitive?"}
     E -->|"Yes"| F["Return RPC Error (Blocked/Paused)"]
-    E -->|"No"| G{"Tab Lifecycle or DOM Tool?"}
-    G -->|"open_tab / close_tab"| H["Enforce Safe http(s) & allowedTabIds"]
-    G -->|"DOM / SPA / Table Tool"| I["Show HARLEY v2 Pill & Run content.js"]
-    I --> J["Attach Submit-Intent & Filled Fields Meta"]
-    H --> K["Return JSON-RPC Result to Gateway"]
-    J --> K
+    E -->|"No"| G{"Pack Route"}
+    G -->|"Packs 1-4 (Core SPA/Tabs)"| H["Run content.js / Tab Lifecycle"]
+    G -->|"Pack 6 (Research Intel)"| I["Run packs/research-intelligence.js"]
+    G -->|"Pack 7 (Form Co-Pilot)"| J["Run packs/form-copilot.js (No Secrets)"]
+    G -->|"Pack 8 (Macro Recorder)"| K["Run packs/macro-recorder.js -> Save Playbook"]
+    H --> L["Return Result -> Gateway Layer 1B Sanitizer"]
+    I --> L
+    J --> L
+    K --> L
 ```
 
 ---
@@ -299,7 +305,7 @@ flowchart LR
     P2["P2: Core Gateway & 18-Step ReAct Engine"]
     P3["P3: 5-Layer Firewall, Mutation Gate & DLP"]
     P4["P4: Multi-Turn Model Hub & Vault"]
-    P5["P5: Chrome MV3 Bridge (17 SPA Tools)"]
+    P5["P5: Chrome MV3 Bridge (26 Tools & Side Panel)"]
     P6["P6: Android APK & Mobile PWA v2.0"]
     P7["P7: SQLite/JSONL Store, Memory & Playbooks"]
 
@@ -309,8 +315,8 @@ flowchart LR
     P3 -->|"Verdict, mutationPreview & Hash Audit"| P2
     P2 -->|"Multi-Turn Tool History & STT"| P4
     P4 -->|"Tool Calls, Completions & Transcripts"| P2
-    P2 -->|"JSON-RPC 2.0 (17 Tools /ws/bridge)"| P5
-    P5 -->|"SPA DOM Results, Tables & Submit Meta"| P2
+    P2 -->|"JSON-RPC 2.0 (26 Tools /ws/bridge)"| P5
+    P5 -->|"SPA DOM, Markdown, JSON-LD & Macro Steps"| P2
     P6 -->|"HMAC Voice, Quick Playbooks & HITL"| P2
     P2 -->|"Real-Time Push (/ws/mobile + SSE)"| P6
     P2 -->|"Sessions, Playbooks, Exports & Profile"| P7
@@ -328,11 +334,11 @@ flowchart LR
 
 | Check | Command | Result |
 |---|---|---|
-| Full Monorepo Unit + v1/v2 E2E Suite | `npm test` (`node --experimental-sqlite --test packages/*/test/*.test.mjs tests/*.test.mjs`) | **78/78 passing, 0 failing, 0 skipped** (28 suites: `storage` 5, `firewall` 26, `models` 9, `gateway` 15, `e2e-security` 16, `e2e-v2` 7) |
+| Full Monorepo Unit + v1/v2/Wave 1 E2E Suite | `npm test` (`node --experimental-sqlite --test packages/*/test/*.test.mjs tests/*.test.mjs`) | **83/83 passing, 0 failing, 0 skipped** (29 suites: `storage` 5, `firewall` 27, `models` 9, `gateway` 15, `e2e-security` 16, `e2e-v2` 7, `e2e-extension-packs` 4) |
 | JSONL Auto-Fallback Verification | `node --test packages/gateway/test/gateway.test.mjs` + subprocess test in `storage.test.mjs` | **15/15 gateway + subprocess fallback PASS** (`backend: 'jsonl'` with restart durability) |
-| Skill Supply-Chain SHA-256 Audit | `npm run audit:security` | **6/6 built-in skills PASS** (including `playbook-automator/SKILL.md` against `skills/hashes.json`) |
-| Desktop Studio Syntax & DOM Parity | `npm --workspace=desktop-app run check` + automated DOM ID audit | **PASS** (0 syntax errors across 6 files; 0 broken DOM IDs across 183 referenced IDs; 17/17 tools wired) |
-| Extension & Mobile PWA Syntax + DOM | `node --check` on `chrome-extension/*.js`, `mobile-web/*.js` + manifest JSON + DOM audits | **PASS** (0 syntax errors; 31/31 extension DOM IDs & 43/43 mobile DOM IDs matched) |
+| Skill Supply-Chain SHA-256 Audit | `npm run audit:security` | **7/7 built-in skills PASS** (including `playbook-automator/SKILL.md` and `research-intelligence-copilot/SKILL.md` against `skills/hashes.json`) |
+| Desktop Studio Syntax & Parity | `npm --workspace=desktop-app run check` | **PASS** (0 syntax errors across 6 files; 26/26 tools wired across 7 packs) |
+| Extension v2.1 Syntax, Manifest & DOM | `node --check` on all 7 `chrome-extension/**/*.js` + manifest v2.1.0 + popup/sidepanel DOM audits | **PASS** (0 syntax errors; 100% DOM ID parity across `popup.html` & `sidepanel.html`) |
 | Secret & Push-Protection Hygiene Scan | Repo-wide literal secret & personal-path grep | **0 findings** (all synthetic test keys assembled dynamically; `.harley-data/` gitignored) |
 
 ### Cross-Component Contract Findings Resolved in v2.0 (10/10 Verified)

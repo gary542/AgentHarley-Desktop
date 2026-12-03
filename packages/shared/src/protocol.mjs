@@ -49,6 +49,15 @@ export const BRIDGE_METHODS = Object.freeze({
   BROWSER_OPEN_TAB: 'browser_open_tab',
   BROWSER_CLOSE_TAB: 'browser_close_tab',
   BROWSER_EXTRACT_TABLE: 'browser_extract_table',
+  BROWSER_EXTRACT_ARTICLE_MARKDOWN: 'browser_extract_article_markdown',
+  BROWSER_EXTRACT_STRUCTURED_DATA: 'browser_extract_structured_data',
+  BROWSER_PAGE_DIFF: 'browser_page_diff',
+  BROWSER_EXTRACT_VIDEO_TRANSCRIPT: 'browser_extract_video_transcript',
+  BROWSER_HIGHLIGHT_AND_ANNOTATE: 'browser_highlight_and_annotate',
+  BROWSER_MAP_FORM_FIELDS: 'browser_map_form_fields',
+  BROWSER_FILL_FORM_BATCH: 'browser_fill_form_batch',
+  BROWSER_RECORD_START: 'browser_record_start',
+  BROWSER_RECORD_STOP: 'browser_record_stop',
   RESEARCH_EXPORT: 'research_export',
 });
 
@@ -71,6 +80,15 @@ export const BROWSER_TOOL_NAMES = Object.freeze([
   BRIDGE_METHODS.BROWSER_OPEN_TAB,
   BRIDGE_METHODS.BROWSER_CLOSE_TAB,
   BRIDGE_METHODS.BROWSER_EXTRACT_TABLE,
+  BRIDGE_METHODS.BROWSER_EXTRACT_ARTICLE_MARKDOWN,
+  BRIDGE_METHODS.BROWSER_EXTRACT_STRUCTURED_DATA,
+  BRIDGE_METHODS.BROWSER_PAGE_DIFF,
+  BRIDGE_METHODS.BROWSER_EXTRACT_VIDEO_TRANSCRIPT,
+  BRIDGE_METHODS.BROWSER_HIGHLIGHT_AND_ANNOTATE,
+  BRIDGE_METHODS.BROWSER_MAP_FORM_FIELDS,
+  BRIDGE_METHODS.BROWSER_FILL_FORM_BATCH,
+  BRIDGE_METHODS.BROWSER_RECORD_START,
+  BRIDGE_METHODS.BROWSER_RECORD_STOP,
   BRIDGE_METHODS.RESEARCH_EXPORT,
 ]);
 
@@ -236,6 +254,95 @@ export const BROWSER_TOOL_SCHEMAS = Object.freeze({
       tabId: { type: 'number', description: 'Optional target tab ID.' },
       selector: { type: 'string', description: 'Optional CSS selector targeting a specific table.' },
       maxRows: { type: 'number', description: 'Maximum rows to extract (default 100).' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_EXTRACT_ARTICLE_MARKDOWN]: {
+    description: 'Readability-style extractor that strips navbars/ads and returns clean structured Markdown.',
+    required: [],
+    properties: {
+      tabId: { type: 'number', description: 'Optional target tab ID.' },
+      maxLength: { type: 'number', description: 'Maximum Markdown length (default 16000).' },
+      includeMetadata: { type: 'boolean', description: 'Include title, URL, author, and publish date header.' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_EXTRACT_STRUCTURED_DATA]: {
+    description: 'Harvest JSON-LD, Schema.org Product/Price/Event/Job cards, OpenGraph, and microdata.',
+    required: [],
+    properties: {
+      tabId: { type: 'number', description: 'Optional target tab ID.' },
+      includeOpenGraph: { type: 'boolean', description: 'Include OpenGraph and Twitter meta tags (default true).' },
+      includeMicrodata: { type: 'boolean', description: 'Include Schema.org itemscope/itemprop microdata (default true).' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_PAGE_DIFF]: {
+    description: 'Snapshot a CSS selector or page body and compare against the previously stored baseline to detect changes.',
+    required: [],
+    properties: {
+      tabId: { type: 'number', description: 'Optional target tab ID.' },
+      selector: { type: 'string', description: 'Optional CSS selector to monitor (defaults to main/body).' },
+      baselineKey: { type: 'string', description: 'Optional custom baseline key (defaults to origin+pathname+selector).' },
+      resetBaseline: { type: 'boolean', description: 'Overwrite stored baseline with current text (default false).' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_EXTRACT_VIDEO_TRANSCRIPT]: {
+    description: 'Extract captions, subtitle tracks, or transcript segments and chapter timestamps from YouTube/HTML5 video tabs.',
+    required: [],
+    properties: {
+      tabId: { type: 'number', description: 'Optional target tab ID.' },
+      includeTimestamps: { type: 'boolean', description: 'Prefix transcript lines with [mm:ss] timestamps (default true).' },
+      maxLength: { type: 'number', description: 'Maximum transcript length (default 18000).' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_HIGHLIGHT_AND_ANNOTATE]: {
+    description: 'Highlight matching text/elements directly on the page in Molten Amber with dismissible Shadow DOM annotation pins.',
+    required: [],
+    properties: {
+      tabId: { type: 'number', description: 'Optional target tab ID.' },
+      annotations: {
+        type: 'array',
+        items: { type: 'object' },
+        description: 'Array of { query?, selector?, ref?, note?, label? } pins to draw.',
+      },
+      clearExisting: { type: 'boolean', description: 'Remove prior Harley highlight pins first (default false).' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_MAP_FORM_FIELDS]: {
+    description: 'Scan all forms and ARIA inputs on the active tab and return a clean typed schema with sensitivity flags.',
+    required: [],
+    properties: {
+      tabId: { type: 'number', description: 'Optional target tab ID.' },
+      formSelector: { type: 'string', description: 'Optional CSS selector to scope form mapping.' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_FILL_FORM_BATCH]: {
+    description: 'Atomically fill multiple non-sensitive form fields (React/SPA-safe). Blocks password/payment inputs and never auto-submits without HITL.',
+    required: ['fields'],
+    properties: {
+      tabId: { type: 'number', description: 'Optional target tab ID.' },
+      fields: {
+        type: 'array',
+        items: { type: 'object' },
+        description: 'Array of { ref?, selector?, label?, value?, checked? } entries to fill.',
+      },
+      submit: { type: 'boolean', description: 'Never auto-executes without Layer 3B HITL confirmation (default false).' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_RECORD_START]: {
+    description: 'Start interactive Visual Macro Recording on an authorized tab (password/payment fields automatically masked/skipped).',
+    required: [],
+    properties: {
+      tabId: { type: 'number', description: 'Optional target tab ID.' },
+      name: { type: 'string', description: 'Optional recording session label.' },
+    },
+  },
+  [BRIDGE_METHODS.BROWSER_RECORD_STOP]: {
+    description: 'Stop Visual Macro Recording, return captured semantic steps, and optionally save directly as a v2.0 Playbook.',
+    required: [],
+    properties: {
+      tabId: { type: 'number', description: 'Optional target tab ID.' },
+      saveAsPlaybook: { type: 'boolean', description: 'Automatically persist recorded steps as a reusable Playbook.' },
+      playbookName: { type: 'string', description: 'Playbook name when saveAsPlaybook is true.' },
+      description: { type: 'string', description: 'Optional Playbook description.' },
     },
   },
   [BRIDGE_METHODS.RESEARCH_EXPORT]: {

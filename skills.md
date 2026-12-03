@@ -2,7 +2,7 @@
 
 > **Format Standard:** OpenClaw-Compatible Markdown + YAML Frontmatter (`SKILL.md`)  
 > **Parser & Validator:** `packages/shared/src/skills-parser.mjs`  
-> **Supply-Chain Baseline:** `skills/hashes.json` (6/6 SHA-256 Verified Built-In Skills)
+> **Supply-Chain Baseline:** `skills/hashes.json` (7/7 SHA-256 Verified Built-In Skills)
 
 Harley uses modular, human-readable **Skills** to define what tools the agent may invoke, under which capability scopes, and according to what operational instructions. Every skill is a self-contained `SKILL.md` file validated for schema conformance, least-privilege scopes, and SHA-256 integrity before registration in `packages/gateway/src/skill-registry.mjs`.
 
@@ -171,18 +171,25 @@ Verification runs automatically:
 - **Tools:** `firewall_scan_input`, `firewall_verify_skills`, `firewall_request_approval`
 - **Purpose:** Enforces `security.md` red lines, Smart Two-Tier Autonomy submit gates, Memory DLP protection, surfaces risk scores and findings cleanly to the user, coordinates Human-in-the-Loop approvals across Desktop and Android, and maintains hash-chained audit accountability.
 
-### F. Playbook Automator & Research Exporter — `playbook-automator` *(New in v2.0)*
+### F. Playbook Automator & Research Exporter — `playbook-automator` *(v2.0)*
 - **Path:** `skills/playbook-automator/SKILL.md`
 - **Trust Level:** `builtin`
 - **Scopes:** `browser:read`, `browser:navigate`, `browser:interact`, `browser:tabs`, `research:extract`, `firewall:approval:request`, `mobile:notify`, `model:infer`
 - **Tools:** `browser_select_option`, `browser_press_key`, `browser_wait_for`, `browser_open_tab`, `browser_close_tab`, `browser_extract_table`, `research_export`
 - **Purpose:** Powers AgentHarley v2.0 multi-step autonomous browser workflows (up to 18 steps), reusable 1-click Playbooks, Fail-Safe Pause + Mobile Push enforcement on scheduled runs, and structured Markdown/CSV/JSON research exports persisted under `.harley-data/exports/`.
 
+### G. Research Intelligence, Form Co-Pilot & Macro Recorder — `research-intelligence-copilot` *(New in v2.1 Wave 1)*
+- **Path:** `skills/research-intelligence-copilot/SKILL.md`
+- **Trust Level:** `builtin`
+- **Scopes:** `browser:read`, `browser:interact`, `research:extract`, `firewall:approval:request`, `model:infer`
+- **Tools:** `browser_extract_article_markdown`, `browser_extract_structured_data`, `browser_page_diff`, `browser_extract_video_transcript`, `browser_highlight_and_annotate`, `browser_map_form_fields`, `browser_fill_form_batch`, `browser_record_start`, `browser_record_stop`
+- **Purpose:** Adds Packs 6, 7, and 8 (26 total browser tools across 7 modular packs), Chrome Side Panel Co-Pilot, optional right-click context menus, secret-safe Macro-to-Playbook recording, and atomic React-safe non-sensitive batch form filling with Layer 3B sensitive-field hard blocks and submit HITL gates.
+
 ---
 
-## 5. AgentHarley v2.0 Browser & Research Tools Reference
+## 5. AgentHarley v2.0 & v2.1 Browser & Research Tools Reference
 
-In addition to the 11 v1.0 browser tools (`browser_navigate`, `browser_a11y_snapshot`, `browser_click`, `browser_type`, `browser_scroll`, `browser_extract_text`, `browser_extract_links`, `browser_page_metadata`, `browser_list_tabs`, `browser_switch_tab`, `browser_screenshot`), **AgentHarley v2.0** introduces 6 React/SPA-safe & multi-tab browser tools (17 browser tools total) plus 1 structured research exporter tool:
+In addition to the 11 v1.0 browser tools (`browser_navigate`, `browser_a11y_snapshot`, `browser_click`, `browser_type`, `browser_scroll`, `browser_extract_text`, `browser_extract_links`, `browser_page_metadata`, `browser_list_tabs`, `browser_switch_tab`, `browser_screenshot`) and the 6 v2.0 SPA/tab tools below, **Wave 1 (v2.1)** adds 9 tools across Packs 6, 7 & 8 (26 browser tools total across 7 modular packs) plus 1 structured research exporter tool:
 
 | Tool | Required Scope | Description |
 | :--- | :--- | :--- |
@@ -192,6 +199,15 @@ In addition to the 11 v1.0 browser tools (`browser_navigate`, `browser_a11y_snap
 | `browser_open_tab` | `browser:tabs` | Open a new validated `http(s)` tab in Chrome Bridge or Built-In Desktop Browser for parallel multi-tab research. |
 | `browser_close_tab` | `browser:tabs` | Close an agent-opened or user-authorized tab cleanly once extraction completes. |
 | `browser_extract_table` | `research:extract` | Extract structured `<table>` headers and rows from the active page with automatic Layer 1 indirect prompt-injection sanitization. |
+| `browser_extract_article_markdown` | `research:extract` | Extract clean reader-mode Markdown (title, byline, reading time, headings, lists, code blocks) stripped of nav/ads/hidden injection text. |
+| `browser_extract_structured_data` | `research:extract` | Extract JSON-LD, OpenGraph, Twitter Card, and Schema.org microdata objects for pricing, articles, jobs, and events. |
+| `browser_page_diff` | `research:extract` | Snapshot page content locally and compute line-level added/removed diffs across visits or scheduled Playbook checks. |
+| `browser_extract_video_transcript` | `research:extract` | Extract timestamped captions from YouTube transcript panels or HTML5 `<video><track>` cues. |
+| `browser_highlight_and_annotate` | `browser:interact` | Non-destructively highlight cited elements in amber (`#F59E0B`) with an inline citation note badge (or clear annotations). |
+| `browser_map_form_fields` | `browser:read` | Map all visible inputs, textareas, and selects into a structured semantic schema while flagging sensitive password/payment fields. |
+| `browser_fill_form_batch` | `browser:interact` | Atomically fill multiple non-sensitive form fields in one React-safe RPC call; hard-blocks password/card/SSN fields (`L3B-BATCH-SENSITIVE-FIELD-01`) and pauses for HITL if `submit: true`. |
+| `browser_record_start` | `browser:read` | Start recording user clicks, inputs, and selects on an authorized tab while automatically masking/excluding password and payment fields. |
+| `browser_record_stop` | `browser:read` | Stop macro recording and optionally persist the sanitized steps directly into AgentHarley's Playbooks (`saveAsPlaybook: true`). |
 | `research_export` | `research:extract` | Save structured research findings and tables as `.md`, `.csv`, or `.json` artifacts in `.harley-data/exports/` with a downloadable `/api/exports/:id/download` URL. |
 
 ---

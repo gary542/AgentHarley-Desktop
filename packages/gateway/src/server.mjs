@@ -326,6 +326,7 @@ export function createGatewayServer(options = {}) {
     });
 
   mobileRelay.setOrchestrator(orchestrator);
+  orchestrator.setPlaybookScheduler(playbookScheduler);
 
   // Wire mobile WebSocket inline approval decisions directly into Firewall + Orchestrator
   mobileRelay.on('approval_decision', async ({ approvalId, approved, actor }) => {
@@ -913,6 +914,57 @@ export function createGatewayServer(options = {}) {
           timeoutMs: body.timeoutMs,
           bypassApprovalId: body.approvalId || null,
         });
+
+        // Wave 1 · Pack 8: Auto-save macro recording to Playbooks when requested via Side Panel or Bridge API
+        if (
+          toolName === 'browser_record_stop' &&
+          result.ok &&
+          params.saveAsPlaybook === true &&
+          playbookScheduler &&
+          typeof playbookScheduler.savePlaybook === 'function'
+        ) {
+          const rawRecorded = result.result && typeof result.result === 'object' ? result.result : {};
+          const recorded = rawRecorded.data && typeof rawRecorded.data === 'object' ? rawRecorded.data : rawRecorded;
+          const steps = Array.isArray(recorded.steps) ? recorded.steps : [];
+          const pbName = String(
+            params.playbookName ||
+              params.name ||
+              recorded.playbookName ||
+              recorded.name ||
+              `Recorded Macro (${new Date().toISOString().slice(0, 16)})`
+          ).trim();
+          const startUrl = recorded.startUrl || recorded.url || 'active tab';
+          let domain = recorded.domain || '';
+          if (!domain && typeof startUrl === 'string' && /^https?:\/\//i.test(startUrl)) {
+            try { domain = new URL(startUrl).hostname; } catch { /* noop */ }
+          }
+          const pbPrompt =
+            String(recorded.generatedPrompt || recorded.suggestedPrompt || '').trim() ||
+            `Replay recorded browser macro "${pbName}" (${steps.length} steps) on ${startUrl}.`;
+          try {
+            const savedPlaybook = playbookScheduler.savePlaybook({
+              name: pbName,
+              description: recorded.description || `Recorded via Chrome Macro Recorder (${steps.length} sanitized steps)`,
+              prompt: pbPrompt,
+              steps,
+              target: body.target || 'extension',
+              allowedDomains: domain ? [domain] : [],
+            });
+            if (result.result && typeof result.result === 'object') {
+              result.result.savedPlaybook = savedPlaybook;
+            }
+            result.savedPlaybook = savedPlaybook;
+            bridgeHub.broadcastToDesktop({
+              type: 'playbook.created',
+              playbook: savedPlaybook,
+              source: 'macro_recorder',
+              timestamp: new Date().toISOString(),
+            });
+          } catch (err) {
+            result.playbookSaveError = err.message;
+          }
+        }
+
         return sendJson(res, 200, result, req);
       }
 

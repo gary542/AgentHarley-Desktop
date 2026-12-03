@@ -46,6 +46,9 @@ const PACK_TOOL_COUNTS = {
   a11yVision: 3,
   domAction: 6,
   researchClipper: 3,
+  researchIntelligence: 5,
+  formCopilot: 2,
+  macroRecorder: 2,
 };
 
 let currentState = null;
@@ -444,6 +447,20 @@ chrome.runtime.onMessage.addListener((msg) => {
     });
   }
 });
+
+const openSidePanelBtn = document.getElementById("openSidePanelBtn");
+if (openSidePanelBtn) {
+  openSidePanelBtn.addEventListener("click", async () => {
+    try {
+      if (chrome.permissions?.request) {
+        await chrome.permissions.request({ permissions: ["sidePanel"] }).catch(() => {});
+      }
+      await chrome.runtime.sendMessage({ type: "OPEN_SIDE_PANEL" });
+    } catch {
+      // ignore if sidePanel unsupported
+    }
+  });
+}
 
 // Initial load
 els.toggleConfigBtn.textContent = configExpanded ? "Hide" : "Configure";

@@ -26,6 +26,18 @@ export const BROWSER_TOOLS = new Set([
   'browser_open_tab',
   'browser_close_tab',
   'browser_eval_safe',
+  // Wave 1 · Pack 6 (Research Intelligence)
+  'browser_extract_article_markdown',
+  'browser_extract_structured_data',
+  'browser_page_diff',
+  'browser_extract_video_transcript',
+  'browser_highlight_and_annotate',
+  // Wave 1 · Pack 7 (Form Co-Pilot)
+  'browser_map_form_fields',
+  'browser_fill_form_batch',
+  // Wave 1 · Pack 8 (Macro Recorder)
+  'browser_record_start',
+  'browser_record_stop',
 ]);
 
 function escapeCsvCell(value) {
@@ -114,6 +126,7 @@ export class AgentOrchestrator extends EventEmitter {
     this.mobileRelay = options.mobileRelay || null;
     this.storage = options.storage || null;
     this.memoryStore = options.memoryStore || null;
+    this.playbookScheduler = options.playbookScheduler || null;
     this.dataDir = options.dataDir || path.resolve(process.cwd(), '.harley-data');
     this.exportsDir = path.join(this.dataDir, 'exports');
     this.maxSteps = Number(options.maxSteps || 18);
@@ -141,6 +154,10 @@ export class AgentOrchestrator extends EventEmitter {
 
   setMemoryStore(memoryStore) {
     this.memoryStore = memoryStore || null;
+  }
+
+  setPlaybookScheduler(playbookScheduler) {
+    this.playbookScheduler = playbookScheduler || null;
   }
 
   hydrateFromStorage(storage = this.storage) {
@@ -924,6 +941,20 @@ export class AgentOrchestrator extends EventEmitter {
           selector: tc.args.selector || tc.args.ref || '',
           value: tc.args.value ?? tc.args.option ?? tc.args.label ?? '',
         });
+      } else if (tc.name === 'browser_fill_form_batch' && tc.args) {
+        const batchList = Array.isArray(tc.args.fields)
+          ? tc.args.fields
+          : tc.args.fields && typeof tc.args.fields === 'object'
+            ? Object.entries(tc.args.fields).map(([field, value]) => ({ field, value }))
+            : [];
+        for (const item of batchList) {
+          if (!item || typeof item !== 'object') continue;
+          this._recordFilledField(state.filledFields, {
+            field: item.label || item.field || item.name || item.selector || item.ref || 'field',
+            selector: item.selector || item.ref || '',
+            value: item.value ?? item.text ?? '',
+          });
+        }
       }
 
       // Enrich click/press_key args with accumulated filledFields if not already supplied
@@ -1239,7 +1270,7 @@ export class AgentOrchestrator extends EventEmitter {
       if (!this.bridgeHub) {
         return { ok: false, error: 'BridgeHub not configured' };
       }
-      return this.bridgeHub.executeTool(toolName, args, {
+      const res = await this.bridgeHub.executeTool(toolName, args, {
         source: ctx.source,
         target: args.target || ctx.target || 'auto',
         targetUrl: ctx.targetUrl,
@@ -1247,6 +1278,54 @@ export class AgentOrchestrator extends EventEmitter {
         isScheduled: Boolean(ctx.isScheduled),
         bypassApprovalId: ctx.approvedBypassId,
       });
+
+      // Wave 1 · Pack 8: Auto-persist recorded macro as a reusable Playbook when saveAsPlaybook === true
+      if (
+        toolName === 'browser_record_stop' &&
+        res.ok &&
+        args?.saveAsPlaybook === true &&
+        this.playbookScheduler &&
+        typeof this.playbookScheduler.savePlaybook === 'function'
+      ) {
+        const rawRecorded = res.result && typeof res.result === 'object' ? res.result : {};
+        const recorded = rawRecorded.data && typeof rawRecorded.data === 'object' ? rawRecorded.data : rawRecorded;
+        const steps = Array.isArray(recorded.steps) ? recorded.steps : [];
+        const pbName = String(
+          args.playbookName ||
+            args.name ||
+            recorded.playbookName ||
+            recorded.name ||
+            `Recorded Macro (${new Date().toISOString().slice(0, 16)})`
+        ).trim();
+        const startUrl = recorded.startUrl || recorded.url || ctx.targetUrl || 'active tab';
+        let domain = recorded.domain || '';
+        if (!domain && typeof startUrl === 'string' && /^https?:\/\//i.test(startUrl)) {
+          try { domain = new URL(startUrl).hostname; } catch { /* noop */ }
+        }
+        const pbPrompt =
+          String(recorded.generatedPrompt || recorded.suggestedPrompt || '').trim() ||
+          `Replay recorded browser macro "${pbName}" (${steps.length} steps) on ${startUrl}.`;
+        try {
+          const savedPlaybook = this.playbookScheduler.savePlaybook({
+            name: pbName,
+            description: recorded.description || `Recorded via Chrome Macro Recorder (${steps.length} sanitized steps)`,
+            prompt: pbPrompt,
+            steps,
+            target: args.target || ctx.target || 'extension',
+            allowedDomains: domain ? [domain] : [],
+          });
+          if (res.result && typeof res.result === 'object') {
+            res.result.savedPlaybook = savedPlaybook;
+          }
+          res.savedPlaybook = savedPlaybook;
+        } catch (err) {
+          if (res.result && typeof res.result === 'object') {
+            res.result.playbookSaveError = err.message;
+          }
+        }
+      }
+
+      return res;
     }
 
     // v2.0 Research Export tool (writes .md/.csv/.json, persists record, emits export.created)
